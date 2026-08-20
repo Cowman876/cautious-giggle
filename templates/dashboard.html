@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ data.course_name if data else "Golf Dashboard" }}</title>
+  <style>
+    body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+    h1 { margin-bottom: 0; }
+    .meta { color: #666; margin-bottom: 1.5rem; }
+    .rec { border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    .rec-header { display: flex; justify-content: space-between; align-items: baseline; }
+    .tee-time { font-size: 1.3rem; font-weight: 600; }
+    .score { font-size: 0.9rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: #eef7ee; color: #2a7a2a; }
+    .score.low { background: #fbeaea; color: #a33; }
+    .score.mid { background: #fff7e6; color: #a67c00; }
+    ul.notes { margin: 0.5rem 0 0; padding-left: 1.2rem; color: #444; }
+    .empty { color: #666; padding: 2rem 0; text-align: center; }
+    a.book { display: inline-block; margin-top: 0.6rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  {% if data %}
+    <h1>{{ data.course_name }}</h1>
+    <p class="meta">Updated {{ data.generated_at | friendly_dt }} &middot; run <code>golf-dashboard refresh</code> to update</p>
+
+    {% if data.recommendations %}
+      {% for rec in data.recommendations %}
+        <div class="rec">
+          <div class="rec-header">
+            <span class="tee-time">{{ rec.tee_time.time | friendly_dt }}</span>
+            <span class="score {% if rec.score < 50 %}low{% elif rec.score < 80 %}mid{% endif %}">{{ rec.score | round(0) | int }}/100</span>
+          </div>
+          <div>{{ rec.tee_time.players_available }} spot(s) available{% if rec.tee_time.price %} &middot; {{ rec.tee_time.price }}{% endif %}</div>
+          <ul class="notes">
+            {% for note in rec.notes %}
+              <li>{{ note }}</li>
+            {% endfor %}
+          </ul>
+          {% if rec.tee_time.booking_url %}
+            <a class="book" href="{{ rec.tee_time.booking_url }}" target="_blank" rel="noopener">Book on Tee-On &rarr;</a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="empty">No tee times currently match your free calendar time. Run <code>golf-dashboard refresh</code> after your calendar or the tee sheet changes.</p>
+    {% endif %}
+  {% else %}
+    <p class="empty">No data yet. Run <code>golf-dashboard refresh</code> first.</p>
+  {% endif %}
+</body>
+</html>

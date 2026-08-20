@@ -1,0 +1,30 @@
+[project]
+name = "golf-dashboard"
+version = "0.1.0"
+description = "Personal golf conditions dashboard: weather + calendar free time + Tee-On availability for Fox Hollow Golf Club"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+    "flask>=3.0",
+    "google-api-python-client>=2.100",
+    "google-auth-httplib2>=0.2",
+    "google-auth-oauthlib>=1.2",
+    "playwright>=1.44",
+    "APScheduler>=3.10",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+golf-dashboard = "golf_dashboard.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
