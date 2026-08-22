@@ -79,6 +79,8 @@ def test_dashboard_shows_grouped_tee_time(monkeypatch, tmp_path):
     assert "Before 10am" in body
     assert "10am–1pm" in body
     assert "After 1pm" in body
+    assert 'data-theme="dark"' in body
+    assert 'id="theme-btn"' in body
 
 
 def test_stale_leave_home_times_are_hidden(monkeypatch, tmp_path):
