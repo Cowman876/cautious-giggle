@@ -48,7 +48,7 @@ Fill in `.env`:
 
 - **Headed Chromium only.** Tee-On's bot protection rejects headless Chrome (`Your session has timed out or too many requests`), so every refresh pops a visible browser window.
 - **Occupancy, not a spots count.** Each row's player cell lists occupied seats as comma-separated names (or generic `Member`/`Golfer`/`Guest` labels). Open spots = 4 minus however many entries are listed.
-- **Be polite.** One login per refresh, a pause between days, 3 days by default (5 max), a 45-minute cooldown, and an immediate stop + 6-hour backoff if Tee-On even hints at rate-limiting. Don't spam Refresh.
+- **Be polite.** One login per refresh, a pause between days, 7 days by default (the week, and the cap), a 45-minute cooldown, and an immediate stop + 6-hour backoff if Tee-On even hints at rate-limiting. Don't spam Refresh.
 
 If Tee-On changes the page, run `python tools/inspect_teeon.py` and drop overrides in `teeon_selectors.json` at the project root (gitignored).
 
@@ -61,8 +61,8 @@ If Tee-On changes the page, run `python tools/inspect_teeon.py` and drop overrid
 ### 5. Run it
 
 ```bash
-golf-dashboard refresh          # next 3 days of weather + calendar + tee sheet
-golf-dashboard refresh --days 5 # max lookahead; extra days are ignored
+golf-dashboard refresh          # next 7 days of weather + calendar + tee sheet
+golf-dashboard refresh --days 3 # shorter lookahead if you only need the weekend
 golf-dashboard serve            # dashboard at http://localhost:5000
 ```
 

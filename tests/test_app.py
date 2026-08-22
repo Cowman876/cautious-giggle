@@ -167,7 +167,7 @@ def test_refresh_endpoint_runs_in_the_background(monkeypatch, tmp_path):
     assert res.status_code == 200
     assert res.get_json()["ok"] is True
     assert finished.wait(timeout=2)
-    assert seen["days"] == 3
+    assert seen["days"] == 7
 
 
 def test_refresh_endpoint_respects_teeon_cooldown(monkeypatch, tmp_path):

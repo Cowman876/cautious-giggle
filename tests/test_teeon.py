@@ -37,7 +37,7 @@ def test_throttle_page_is_detected():
 def test_lookahead_is_capped():
     assert clamp_lookahead_days(0) == 1
     assert clamp_lookahead_days(3) == 3
-    assert clamp_lookahead_days(14) == 5
+    assert clamp_lookahead_days(14) == 7
 
 
 def test_cooldown_blocks_until_interval_passes():
