@@ -2,50 +2,250 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ data.course_name if data else "Golf Dashboard" }}</title>
   <style>
-    body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
-    h1 { margin-bottom: 0; }
-    .meta { color: #666; margin-bottom: 1.5rem; }
-    .rec { border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
-    .rec-header { display: flex; justify-content: space-between; align-items: baseline; }
-    .tee-time { font-size: 1.3rem; font-weight: 600; }
-    .score { font-size: 0.9rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: #eef7ee; color: #2a7a2a; }
-    .score.low { background: #fbeaea; color: #a33; }
-    .score.mid { background: #fff7e6; color: #a67c00; }
-    ul.notes { margin: 0.5rem 0 0; padding-left: 1.2rem; color: #444; }
-    .empty { color: #666; padding: 2rem 0; text-align: center; }
-    a.book { display: inline-block; margin-top: 0.6rem; font-size: 0.9rem; }
+    :root {
+      --green: #1c3d2e;
+      --green-2: #2d5a43;
+      --sand: #c4a35a;
+      --paper: #f4f1ea;
+      --card: #fffdf8;
+      --ink: #1a1a1a;
+      --muted: #5c655f;
+      --line: #e2d9c8;
+      --good: #2a7a2a;
+      --good-bg: #e7f4e7;
+      --mid: #8a6a12;
+      --mid-bg: #fff4d6;
+      --low: #a33;
+      --low-bg: #fbeaea;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, Roboto, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    header {
+      background: var(--green);
+      color: #f7f3ea;
+      padding: 1.4rem 1.25rem 1.2rem;
+    }
+    .header-inner { max-width: 920px; margin: 0 auto; }
+    header h1 { margin: 0 0 0.35rem; font-size: 1.55rem; font-weight: 650; }
+    .meta { color: #d5ddd8; font-size: 0.92rem; margin: 0; }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .actions { display: flex; gap: 0.5rem; align-items: center; }
+    button.refresh {
+      background: var(--sand);
+      color: var(--green);
+      border: 0;
+      border-radius: 999px;
+      padding: 0.45rem 0.95rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button.refresh:disabled { opacity: 0.65; cursor: wait; }
+    .status { font-size: 0.85rem; color: #f0e2b8; min-height: 1.2em; }
+    .status.error { color: #ffc9c9; }
+    main { max-width: 920px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+    .day { margin-top: 1.5rem; }
+    .day h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.05rem;
+      color: var(--green);
+      letter-spacing: 0.01em;
+    }
+    .rec {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--green-2);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+      margin-bottom: 0.85rem;
+    }
+    .rec.mid { border-left-color: var(--sand); }
+    .rec.low { border-left-color: #c45c5c; }
+    .rec-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+    .tee-time { font-size: 1.28rem; font-weight: 650; }
+    .score {
+      font-size: 0.82rem;
+      padding: 0.18rem 0.6rem;
+      border-radius: 999px;
+      background: var(--good-bg);
+      color: var(--good);
+      white-space: nowrap;
+    }
+    .score.mid { background: var(--mid-bg); color: var(--mid); }
+    .score.low { background: var(--low-bg); color: var(--low); }
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.45rem 1rem;
+      margin: 0.7rem 0 0.35rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .facts strong { color: var(--ink); font-weight: 600; }
+    ul.notes { margin: 0.45rem 0 0; padding-left: 1.2rem; color: #444; }
+    a.book {
+      display: inline-block;
+      margin-top: 0.75rem;
+      color: var(--green);
+      font-weight: 650;
+      text-decoration: none;
+    }
+    a.book:hover { text-decoration: underline; }
+    .empty { color: var(--muted); padding: 2.5rem 0; text-align: center; }
+    .hint { color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
+    code { font-size: 0.86em; }
+    @media (max-width: 600px) {
+      header { padding: 1.15rem 1rem; }
+      .tee-time { font-size: 1.12rem; }
+    }
   </style>
 </head>
 <body>
-  {% if data %}
-    <h1>{{ data.course_name }}</h1>
-    <p class="meta">Updated {{ data.generated_at | friendly_dt }} &middot; run <code>golf-dashboard refresh</code> to update</p>
-
-    {% if data.recommendations %}
-      {% for rec in data.recommendations %}
-        <div class="rec">
-          <div class="rec-header">
-            <span class="tee-time">{{ rec.tee_time.time | friendly_dt }}</span>
-            <span class="score {% if rec.score < 50 %}low{% elif rec.score < 80 %}mid{% endif %}">{{ rec.score | round(0) | int }}/100</span>
-          </div>
-          <div>{{ rec.tee_time.players_available }} spot(s) available{% if rec.tee_time.price %} &middot; {{ rec.tee_time.price }}{% endif %}</div>
-          <ul class="notes">
-            {% for note in rec.notes %}
-              <li>{{ note }}</li>
-            {% endfor %}
-          </ul>
-          {% if rec.tee_time.booking_url %}
-            <a class="book" href="{{ rec.tee_time.booking_url }}" target="_blank" rel="noopener">Book on Tee-On &rarr;</a>
-          {% endif %}
+  <header>
+    <div class="header-inner">
+      <div class="header-row">
+        <div>
+          <h1>{{ data.course_name if data else "Golf Dashboard" }}</h1>
+          <p class="meta" id="meta">
+            {% if data %}
+              Updated {{ data.generated_at | friendly_dt }}
+              &middot; {{ data.recommendations | length }} open window{{ 's' if data.recommendations | length != 1 }}
+            {% else %}
+              No cache yet
+            {% endif %}
+            {% if refresh_every_minutes %}
+              &middot; auto-refresh every {{ refresh_every_minutes }} min
+            {% endif %}
+          </p>
         </div>
+        <div class="actions">
+          <button class="refresh" id="refresh-btn" type="button">Refresh now</button>
+        </div>
+      </div>
+      <p class="status{% if refresh_error %} error{% endif %}" id="status">
+        {% if refresh_running %}Refreshing tee sheet, weather, and calendar…{% elif refresh_error %}{{ refresh_error }}{% endif %}
+      </p>
+    </div>
+  </header>
+
+  <main>
+    {% if data and data.days %}
+      {% for day in data.days %}
+        <section class="day">
+          <h2>{{ day.label }}</h2>
+          {% for rec in day.recommendations %}
+            {% set klass = rec.score | score_class %}
+            <article class="rec {{ klass }}">
+              <div class="rec-header">
+                <span class="tee-time">{{ rec.tee_time.time | friendly_clock }}</span>
+                <span class="score {{ klass }}">{{ rec.score | round(0) | int }}/100</span>
+              </div>
+              <div class="facts">
+                <div><strong>{{ rec.tee_time.players_available }}</strong> spot{{ 's' if rec.tee_time.players_available != 1 }}</div>
+                {% if rec.weather %}
+                  <div><strong>{{ rec.weather.temperature_c | round(0) | int }}°C</strong> {{ rec.weather.condition.lower() }}</div>
+                  <div><strong>{{ rec.weather.precipitation_probability_pct | round(0) | int }}%</strong> rain</div>
+                  <div><strong>{{ rec.weather.wind_speed_kmh | round(0) | int }}</strong> km/h wind</div>
+                {% endif %}
+                <div>Leave by <strong>{{ rec.leave_home_by | friendly_clock }}</strong></div>
+                <div>{{ rec.drive_minutes_home_to_mcd }} + {{ rec.drive_minutes_mcd_to_course }} min via McD</div>
+              </div>
+              <ul class="notes">
+                {% for note in rec.notes %}
+                  <li>{{ note }}</li>
+                {% endfor %}
+              </ul>
+              {% if rec.tee_time.booking_url %}
+                <a class="book" href="{{ rec.tee_time.booking_url }}" target="_blank" rel="noopener">Book on Tee-On →</a>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </section>
       {% endfor %}
+    {% elif data %}
+      <p class="empty">No remaining tee times fit your calendar. Run <code>golf-dashboard refresh</code> or hit Refresh now after the sheet or your day changes.</p>
     {% else %}
-      <p class="empty">No tee times currently match your free calendar time. Run <code>golf-dashboard refresh</code> after your calendar or the tee sheet changes.</p>
+      <p class="empty">No data yet. Run <code>golf-dashboard refresh</code> first, or hit Refresh now.</p>
     {% endif %}
-  {% else %}
-    <p class="empty">No data yet. Run <code>golf-dashboard refresh</code> first.</p>
-  {% endif %}
+    <p class="hint">This dashboard only recommends times — it never books for you. Refresh opens a visible Chromium window to log into Tee-On.</p>
+  </main>
+
+  <script>
+    const btn = document.getElementById("refresh-btn");
+    const statusEl = document.getElementById("status");
+    let knownGeneratedAt = {{ (data.generated_at if data else none) | tojson }};
+    let polling = false;
+
+    function setBusy(busy, message) {
+      btn.disabled = busy;
+      btn.textContent = busy ? "Refreshing…" : "Refresh now";
+      statusEl.textContent = message || "";
+      statusEl.classList.toggle("error", Boolean(message) && !busy && message !== "");
+    }
+
+    async function pollStatus() {
+      polling = true;
+      let sawRunning = false;
+      const deadline = Date.now() + 10 * 60 * 1000;
+      try {
+        while (Date.now() < deadline) {
+          const res = await fetch("/api/status");
+          const data = await res.json();
+          if (data.running) sawRunning = true;
+          if (sawRunning && !data.running) {
+            if (data.last_error) {
+              setBusy(false, data.last_error);
+              statusEl.classList.add("error");
+              return;
+            }
+            if (data.generated_at && data.generated_at !== knownGeneratedAt) {
+              window.location.reload();
+              return;
+            }
+            setBusy(false, "Cache is already up to date.");
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        setBusy(false, "Refresh timed out.");
+        statusEl.classList.add("error");
+      } catch (err) {
+        setBusy(false, "Could not check refresh status.");
+        statusEl.classList.add("error");
+      } finally {
+        polling = false;
+      }
+    }
+
+    btn.addEventListener("click", async () => {
+      if (polling) return;
+      setBusy(true, "Logging into Tee-On and pulling weather + calendar…");
+      statusEl.classList.remove("error");
+      try {
+        await fetch("/refresh", { method: "POST" });
+        await pollStatus();
+      } catch (err) {
+        setBusy(false, "Refresh request failed.");
+        statusEl.classList.add("error");
+      }
+    });
+
+    {% if refresh_running %}
+    pollStatus();
+    {% endif %}
+  </script>
 </body>
 </html>

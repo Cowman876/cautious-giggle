@@ -1,0 +1,108 @@
+import json
+from datetime import datetime, timedelta
+
+from golf_dashboard.app import create_app
+
+
+FUTURE = (datetime.now() + timedelta(days=2)).replace(hour=8, minute=0, second=0, microsecond=0)
+
+
+def _payload(leave_home_by=None, tee_time=None):
+    tee = tee_time or FUTURE
+    leave = leave_home_by or (tee - timedelta(minutes=60))
+    return {
+        "generated_at": datetime.now().isoformat(),
+        "course_name": "Fox Hollow Golf Club",
+        "recommendations": [
+            {
+                "tee_time": {
+                    "time": tee.isoformat(),
+                    "players_available": 2,
+                    "price": None,
+                    "booking_url": "https://www.tee-on.com/example",
+                },
+                "calendar_window": {
+                    "start": tee.replace(hour=6).isoformat(),
+                    "end": tee.replace(hour=17).isoformat(),
+                },
+                "weather": {
+                    "time": tee.isoformat(),
+                    "temperature_c": 18.2,
+                    "wind_speed_kmh": 8,
+                    "precipitation_probability_pct": 5,
+                    "condition": "Overcast",
+                },
+                "leave_home_by": leave.isoformat(),
+                "drive_minutes_home_to_mcd": 6,
+                "drive_minutes_mcd_to_course": 48,
+                "score": 95.0,
+                "notes": ["Leave home by 7:00 AM."],
+            }
+        ],
+    }
+
+
+def _client(monkeypatch, tmp_path, payload=None, missing=False):
+    cache = tmp_path / "recommendations.json"
+    monkeypatch.setattr("golf_dashboard.app.CACHE_FILE", cache)
+    if not missing:
+        cache.write_text(json.dumps(payload if payload is not None else _payload()))
+    return create_app().test_client()
+
+
+def test_empty_dashboard(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path, missing=True)
+    res = client.get("/")
+    assert res.status_code == 200
+    assert b"No data yet" in res.data
+
+
+def test_dashboard_shows_grouped_tee_time(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    res = client.get("/")
+    assert res.status_code == 200
+    body = res.data.decode()
+    assert "Fox Hollow Golf Club" in body
+    assert "2" in body
+    assert "spot" in body
+    assert "Book on Tee-On" in body
+    assert FUTURE.strftime("%A") in body
+
+
+def test_stale_leave_home_times_are_hidden(monkeypatch, tmp_path):
+    past = datetime.now() - timedelta(hours=2)
+    client = _client(
+        monkeypatch,
+        tmp_path,
+        payload=_payload(leave_home_by=past, tee_time=past + timedelta(minutes=60)),
+    )
+    res = client.get("/")
+    assert b"No remaining tee times" in res.data
+
+
+def test_status_endpoint(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    res = client.get("/api/status")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["running"] is False
+    assert data["recommendation_count"] == 1
+
+
+def test_refresh_endpoint_runs_in_the_background(monkeypatch, tmp_path):
+    import threading
+
+    finished = threading.Event()
+    seen = {}
+
+    def fake_refresh(days):
+        seen["days"] = days
+        finished.set()
+
+    monkeypatch.setattr("golf_dashboard.app.refresh_cache", fake_refresh)
+    client = _client(monkeypatch, tmp_path)
+    res = client.post("/refresh")
+    assert res.status_code == 200
+    assert res.get_json()["ok"] is True
+    assert finished.wait(timeout=2)
+    assert seen["days"] == 7

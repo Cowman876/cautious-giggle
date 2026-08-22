@@ -6,7 +6,7 @@ Pure functions, no network calls -- easy to unit test with synthetic data.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from .models import Recommendation, TeeTimeSlot, TimeWindow, WeatherPoint
 from .weather import closest_point
@@ -76,12 +76,18 @@ def build_recommendations(
     mcd_stop_buffer_minutes: int,
     round_duration_minutes: int,
     post_round_buffer_minutes: int,
+    now: datetime | None = None,
 ) -> list[Recommendation]:
     """Rank tee times that both fit your calendar and are worth playing.
 
     A tee time only qualifies if [tee_time, tee_time + round_duration +
-    post_round_buffer] fits entirely inside one free calendar window.
+    post_round_buffer] fits entirely inside one free calendar window, and you
+    could still leave home in time for it (relative to `now`, which defaults
+    to the actual current time -- pass it explicitly in tests).
     """
+    if now is None:
+        now = datetime.now()
+
     recommendations: list[Recommendation] = []
     total_prep_minutes = (
         drive_minutes_home_to_mcd + mcd_stop_buffer_minutes + drive_minutes_mcd_to_course
@@ -96,6 +102,8 @@ def build_recommendations(
             continue
 
         leave_home_by = tee_time.time - timedelta(minutes=total_prep_minutes)
+        if leave_home_by < now:
+            continue
 
         weather = closest_point(weather_points, tee_time.time)
         score, notes = _score(weather, tee_time.players_available)

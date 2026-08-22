@@ -18,9 +18,12 @@ e.g.:
       "tee_sheet_url_template": "{base}/booking/teetimes?date={date}",
       "tee_time_row": ".teetime-slot",
       "tee_time_clock": ".teetime-slot .time",
-      "tee_time_spots": ".teetime-slot .spots",
-      "tee_time_price": ".teetime-slot .price"
+      "tee_time_players_cell": "td.player-names"
     }
+
+Fox Hollow's sheet lists occupied players (not a spots-available count).
+If that changes, adjust get_available_tee_times() in teeon.py too -- see
+_players_available_from_text() for how occupancy is parsed.
 
 Only keys you actually need to override are required -- anything omitted
 falls back to the defaults in teeon.py.
@@ -51,7 +54,7 @@ def main() -> None:
             "2. Do the same for the password field and the login/submit button.\n"
             "3. Log in manually, navigate to the tee sheet for a day with open times.\n"
             "4. Inspect one tee-time row and note the selectors for the row itself,\n"
-            "   the clock time, spots-available count, and price.\n"
+            "   the clock time, and the occupied-players cell.\n"
             "5. Note the URL pattern for a specific day's tee sheet.\n\n"
             "Press Enter here when you're done to close the browser."
         )

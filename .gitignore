@@ -5,6 +5,7 @@ venv/
 .env
 credentials.json
 token.json
+teeon_selectors.json
 *.egg-info/
 build/
 dist/

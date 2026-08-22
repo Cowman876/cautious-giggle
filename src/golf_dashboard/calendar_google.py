@@ -48,18 +48,23 @@ def get_busy_windows(
 ) -> list[TimeWindow]:
     """Busy blocks on the calendar between start and end, merged and sorted."""
     service = build("calendar", "v3", credentials=creds)
+    # start/end are naive local datetimes (the convention used throughout this
+    # app). The freebusy API requires RFC3339 timestamps with a timezone
+    # offset, so attach the system's local offset just for the request.
     body = {
-        "timeMin": start.isoformat(),
-        "timeMax": end.isoformat(),
+        "timeMin": start.astimezone().isoformat(),
+        "timeMax": end.astimezone().isoformat(),
         "items": [{"id": calendar_id}],
     }
     result = service.freebusy().query(body=body).execute()
     busy_raw = result["calendars"][calendar_id]["busy"]
 
+    # Convert the (timezone-aware) response back to naive local datetimes so
+    # they compare cleanly against the naive day_start/day_end below.
     windows = [
         TimeWindow(
-            start=datetime.fromisoformat(b["start"]),
-            end=datetime.fromisoformat(b["end"]),
+            start=datetime.fromisoformat(b["start"]).astimezone().replace(tzinfo=None),
+            end=datetime.fromisoformat(b["end"]).astimezone().replace(tzinfo=None),
         )
         for b in busy_raw
     ]

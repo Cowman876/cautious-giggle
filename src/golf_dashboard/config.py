@@ -36,8 +36,6 @@ class Settings:
     course_latitude: float | None
     course_longitude: float | None
 
-    google_maps_api_key: str
-
     google_calendar_credentials_file: str
     google_calendar_token_file: str
     google_calendar_id: str
@@ -61,7 +59,6 @@ class Settings:
             course_address=_require("COURSE_ADDRESS"),
             course_latitude=_env_float("COURSE_LATITUDE"),
             course_longitude=_env_float("COURSE_LONGITUDE"),
-            google_maps_api_key=_require("GOOGLE_MAPS_API_KEY"),
             google_calendar_credentials_file=os.environ.get(
                 "GOOGLE_CALENDAR_CREDENTIALS_FILE", "credentials.json"
             ),

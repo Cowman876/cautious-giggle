@@ -5,7 +5,7 @@ A personal dashboard for Fox Hollow Golf Club (Stewiacke, NS) that combines:
 - **Weather** — hourly forecast at the course (via the free [Open-Meteo](https://open-meteo.com) API).
 - **Your Google Calendar** — finds free windows long enough to actually play a round.
 - **Tee-On availability** — logs into Fox Hollow's Tee-On booking site with your own credentials and reads the live tee sheet.
-- **Drive time** — home → McDonald's (breakfast stop) → Fox Hollow, via Google's Distance Matrix API, so you know when to leave.
+- **Drive time** — home → McDonald's (breakfast stop) → Fox Hollow, via the free OSRM routing API, so you know when to leave.
 
 It only **recommends** tee times — it never books anything for you. Each recommendation shows a score, the weather, and what time you need to leave home; you still click through to Tee-On to book.
 
@@ -39,19 +39,17 @@ cp .env.example .env
 
 Fill in `.env`:
 
-- `HOME_ADDRESS`, `MCDONALDS_ADDRESS` — your addresses. Kept local, only sent to the Google Maps API you configure below.
-- `GOOGLE_MAPS_API_KEY` — from the [Google Cloud Console](https://console.cloud.google.com/google/maps-apis). Enable the **Distance Matrix API** and **Geocoding API**, then create an API key. Restrict it to those two APIs.
-- `TEEON_LOGIN_URL`, `TEEON_USERNAME`, `TEEON_PASSWORD` — see step 3 below, this needs verifying against the real site.
+- `HOME_ADDRESS`, `MCDONALDS_ADDRESS` — your addresses. Kept local, only sent to the free OpenStreetMap-based geocoding/routing services (Nominatim + OSRM) -- no API key or account needed.
+- `TEEON_LOGIN_URL`, `TEEON_USERNAME`, `TEEON_PASSWORD` — Fox Hollow's Tee-On member login. The example URL is the live FOHO sign-in page; add your own username and password.
 
-### 3. Verify the Tee-On login/tee-sheet selectors
+### 3. Tee-On selectors (already verified for Fox Hollow)
 
-`teeon.py` automates the real Fox Hollow booking site, but this dev environment couldn't reach `foxhollowgolfclub.ca` to inspect its actual page structure, so the selectors in `teeon.py` are best-guess defaults. **Before running `refresh` for real**, from your own machine:
+`teeon.py` logs into the real Fox Hollow booking site (course code FOHO). The default selectors were confirmed against the live tee sheet. Two quirks to know:
 
-```bash
-python tools/inspect_teeon.py
-```
+- **Headed Chromium only.** Tee-On's bot protection rejects headless Chrome (`Your session has timed out or too many requests`), so every refresh pops a visible browser window.
+- **Occupancy, not a spots count.** Each row's player cell lists occupied seats as comma-separated names (or generic `Member`/`Golfer`/`Guest` labels). Open spots = 4 minus however many entries are listed.
 
-This opens a real (visible) browser at your configured `TEEON_LOGIN_URL`. Use "Inspect element" to confirm the field names for username/password/login button, then log in manually and inspect a row in the tee sheet (clock time, spots available, price) and note the URL pattern for a specific day. If anything differs from the defaults, create `teeon_selectors.json` in the project root (gitignored-safe to keep locally, no secrets in it) — see the docstring at the top of `tools/inspect_teeon.py` for the exact format.
+If Tee-On changes the page, run `python tools/inspect_teeon.py` and drop overrides in `teeon_selectors.json` at the project root (gitignored).
 
 ### 4. Set up Google Calendar access
 
@@ -64,10 +62,11 @@ This opens a real (visible) browser at your configured `TEEON_LOGIN_URL`. Use "I
 ```bash
 golf-dashboard refresh          # pulls weather + calendar + tee sheet, writes the cache
 golf-dashboard refresh --days 3 # only look at the next 3 days
-golf-dashboard serve            # opens the dashboard at http://localhost:5000
+golf-dashboard serve            # dashboard at http://localhost:5000
+golf-dashboard serve --refresh-every 180  # same, plus auto-refresh every 3 hours
 ```
 
-Re-run `refresh` whenever you want updated data — there's no background scheduler yet, it's on-demand.
+The dashboard has a **Refresh now** button that runs the same pull in the background. `--refresh-every N` uses APScheduler to repeat that pull every N minutes while `serve` is running (the first scheduled pull waits N minutes; use the button if you want one immediately). Either way a Chromium window will appear for the Tee-On login.
 
 ## Notes on the Tee-On integration
 
@@ -82,7 +81,7 @@ Tee-On doesn't expose a public booking API, so this logs into the real site as y
 pytest
 ```
 
-Only `matcher.py` (the recommendation-ranking logic) has unit tests — it's pure and deterministic. The weather/calendar/routing/Tee-On modules talk to live services and are exercised by actually running `refresh`.
+Unit tests cover the ranking logic (`matcher.py`), Tee-On occupancy parsing, and the dashboard's empty/stale-cache rendering. Live weather/calendar/routing/Tee-On calls are exercised by running `refresh`.
 
 ## Project layout
 
@@ -91,8 +90,8 @@ src/golf_dashboard/
   config.py           # .env loading
   models.py            # shared dataclasses
   weather.py            # Open-Meteo hourly forecast
-  geocode.py            # address -> lat/lon (Google Geocoding, cached)
-  routing.py             # Google Distance Matrix drive times
+  geocode.py            # address -> lat/lon (Nominatim, cached)
+  routing.py             # OSRM drive times
   calendar_google.py      # Google Calendar OAuth + free/busy
   teeon.py                # Playwright login + tee sheet scrape
   matcher.py               # combines everything into ranked recommendations
@@ -100,11 +99,13 @@ src/golf_dashboard/
   app.py                    # Flask dashboard
 templates/dashboard.html    # dashboard UI
 tools/inspect_teeon.py      # headed-browser helper to verify Tee-On selectors
-tests/test_matcher.py       # matcher unit tests
+tests/test_matcher.py       # ranking / leave-home-by filters
+tests/test_teeon.py         # occupied-player cell -> spots available
+tests/test_app.py           # dashboard empty/stale/refresh endpoints
 ```
 
 ## Possible next steps
 
-- A scheduler (cron / APScheduler) to auto-refresh a few times a day.
-- Push notifications (e.g. Pushover/ntfy) when a great window opens up.
+- Push notifications (e.g. Pushover/ntfy) when a high-score window opens up.
 - One-click "book this" once the recommend-only flow has proven reliable.
+- Traffic-aware drive times, if a paid routing API is worth it later.

@@ -1,7 +1,7 @@
 """Command-line entry point.
 
-    golf-dashboard refresh [--days N]   # pull weather/calendar/tee-on, write cache
-    golf-dashboard serve [--port 5000]  # run the local dashboard web UI
+    golf-dashboard refresh [--days N]
+    golf-dashboard serve [--port 5000] [--refresh-every MINUTES] [--days N]
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ CACHE_FILE = PROJECT_ROOT / "data" / "cache" / "recommendations.json"
 def _course_coordinates(settings: Settings) -> tuple[float, float]:
     if settings.course_latitude is not None and settings.course_longitude is not None:
         return settings.course_latitude, settings.course_longitude
-    return geocode(settings.course_address, settings.google_maps_api_key)
+    return geocode(settings.course_address)
 
 
 def _recommendation_to_dict(rec: Recommendation) -> dict:
@@ -64,15 +64,10 @@ def refresh(days: int) -> list[dict]:
     )
 
     print("Estimating drive time (home -> McDonald's -> course)...")
-    representative_time = datetime.combine(
-        today, datetime.min.time().replace(hour=settings.earliest_tee_hour + 2)
-    )
     drive_home_to_mcd, drive_mcd_to_course = routing.home_to_course_via_mcdonalds(
         settings.home_address,
         settings.mcdonalds_address,
         settings.course_address,
-        settings.google_maps_api_key,
-        arrive_at_course_by=representative_time,
     )
 
     print(f"Logging into Tee-On for {settings.course_name}...")
@@ -121,6 +116,23 @@ def main() -> None:
 
     serve_parser = subparsers.add_parser("serve", help="Run the local web dashboard")
     serve_parser.add_argument("--port", type=int, default=5000)
+    serve_parser.add_argument(
+        "--refresh-every",
+        type=int,
+        default=0,
+        metavar="MINUTES",
+        help=(
+            "Auto-refresh the cache every N minutes while the dashboard is "
+            "running (0 = off). Each refresh opens a headed Chromium window "
+            "because Tee-On blocks headless browsers."
+        ),
+    )
+    serve_parser.add_argument(
+        "--days",
+        type=int,
+        default=7,
+        help="Days to look ahead when auto-refreshing or using the dashboard Refresh button.",
+    )
 
     args = parser.parse_args()
 
@@ -129,7 +141,10 @@ def main() -> None:
     elif args.command == "serve":
         from .app import create_app
 
-        create_app().run(port=args.port, debug=False)
+        create_app(
+            refresh_every_minutes=args.refresh_every,
+            refresh_days=args.days,
+        ).run(port=args.port, debug=False)
 
 
 if __name__ == "__main__":
