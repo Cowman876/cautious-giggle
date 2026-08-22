@@ -122,11 +122,27 @@
     button.refresh:disabled { opacity: 0.55; cursor: wait; }
     .status { font-size: 0.84rem; color: var(--status); min-height: 1.15em; margin: 0.65rem 0 0; }
     .status.error { color: var(--error); }
+    .filters { margin-top: 0.85rem; display: grid; gap: 0.5rem; }
+    .filter-row {
+      display: flex;
+      gap: 0.65rem;
+      align-items: flex-start;
+    }
+    .filter-label {
+      flex: 0 0 2.5rem;
+      padding-top: 0.38rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--brass);
+    }
     .tod {
       display: flex;
       flex-wrap: wrap;
       gap: 0.35rem;
-      margin: 0.9rem 0 0;
+      margin: 0;
+      flex: 1;
     }
     .tod button {
       background: transparent;
@@ -275,11 +291,25 @@
         {% if refresh_running %}Refreshing tee sheet, weather, and calendar…{% elif refresh_error %}{{ refresh_error }}{% elif cooldown_label %}Tee-On cooldown: next check in {{ cooldown_label }}. This is on purpose so their bot protection doesn't lock the account.{% endif %}
       </p>
       {% if data and data.days %}
-        <div class="tod" role="group" aria-label="Tee time of day">
-          <button type="button" data-tod-filter="all" aria-pressed="true">All ({{ data.recommendations | length }})</button>
-          <button type="button" data-tod-filter="morning" aria-pressed="false">Before 10am ({{ data.tod_counts.morning }})</button>
-          <button type="button" data-tod-filter="midday" aria-pressed="false">10am–1pm ({{ data.tod_counts.midday }})</button>
-          <button type="button" data-tod-filter="afternoon" aria-pressed="false">After 1pm ({{ data.tod_counts.afternoon }})</button>
+        <div class="filters">
+          <div class="filter-row">
+            <span class="filter-label">Time</span>
+            <div class="tod" role="group" aria-label="Tee time of day">
+              <button type="button" data-tod-filter="all" aria-pressed="true">All ({{ data.recommendations | length }})</button>
+              <button type="button" data-tod-filter="morning" aria-pressed="false">Before 10am ({{ data.tod_counts.morning }})</button>
+              <button type="button" data-tod-filter="midday" aria-pressed="false">10am–1pm ({{ data.tod_counts.midday }})</button>
+              <button type="button" data-tod-filter="afternoon" aria-pressed="false">After 1pm ({{ data.tod_counts.afternoon }})</button>
+            </div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">Day</span>
+            <div class="tod" role="group" aria-label="Day of week">
+              <button type="button" data-dow-filter="all" aria-pressed="true">All</button>
+              {% for day in data.weekdays %}
+                <button type="button" data-dow-filter="{{ day.key }}" aria-pressed="false">{{ day.label }} ({{ day.count }})</button>
+              {% endfor %}
+            </div>
+          </div>
         </div>
       {% endif %}
     </div>
@@ -288,11 +318,11 @@
   <main>
     {% if data and data.days %}
       {% for day in data.days %}
-        <section class="day">
+        <section class="day" data-dow="{{ day.weekday }}">
           <h2>{{ day.label }}</h2>
           {% for rec in day.recommendations %}
             {% set klass = rec.score | score_class %}
-            <article class="rec {{ klass }}" data-tod="{{ rec.time_of_day }}">
+            <article class="rec {{ klass }}" data-tod="{{ rec.time_of_day }}" data-dow="{{ rec.weekday }}">
               <div class="rec-header">
                 <span class="tee-time">{{ rec.tee_time.time | friendly_clock }}</span>
                 <span class="score {{ klass }}">{{ rec.score | round(0) | int }}</span>
@@ -316,7 +346,7 @@
           {% endfor %}
         </section>
       {% endfor %}
-      <p class="empty" id="filter-empty" hidden>No remaining tee times in that part of the day.</p>
+      <p class="empty" id="filter-empty" hidden>No remaining tee times match those filters.</p>
     {% elif data %}
       <p class="empty">No remaining tee times fit your calendar. Run <code>golf-dashboard refresh</code> or hit Refresh now after the sheet or your day changes.</p>
     {% else %}
@@ -330,16 +360,22 @@
     const statusEl = document.getElementById("status");
     const filterEmpty = document.getElementById("filter-empty");
     const todButtons = document.querySelectorAll("[data-tod-filter]");
+    const dowButtons = document.querySelectorAll("[data-dow-filter]");
     const themeBtn = document.getElementById("theme-btn");
     const TOD_KEY = "golf-dashboard-tod";
+    const DOW_KEY = "golf-dashboard-dow";
     const THEME_KEY = "golf-dashboard-theme";
     let knownGeneratedAt = {{ (data.generated_at if data else none) | tojson }};
     let polling = false;
+    let todFilter = "all";
+    let dowFilter = "all";
 
-    function applyTodFilter(filter) {
+    function applyFilters() {
       const recs = document.querySelectorAll(".rec");
       recs.forEach((el) => {
-        el.hidden = filter !== "all" && el.dataset.tod !== filter;
+        const todOk = todFilter === "all" || el.dataset.tod === todFilter;
+        const dowOk = dowFilter === "all" || el.dataset.dow === dowFilter;
+        el.hidden = !(todOk && dowOk);
       });
       document.querySelectorAll(".day").forEach((day) => {
         const visible = [...day.querySelectorAll(".rec")].some((r) => !r.hidden);
@@ -348,18 +384,34 @@
       const anyVisible = [...recs].some((r) => !r.hidden);
       if (filterEmpty) filterEmpty.hidden = recs.length === 0 || anyVisible;
       todButtons.forEach((b) => {
-        b.setAttribute("aria-pressed", b.dataset.todFilter === filter ? "true" : "false");
+        b.setAttribute("aria-pressed", b.dataset.todFilter === todFilter ? "true" : "false");
       });
-      try { localStorage.setItem(TOD_KEY, filter); } catch (err) { /* ignore */ }
+      dowButtons.forEach((b) => {
+        b.setAttribute("aria-pressed", b.dataset.dowFilter === dowFilter ? "true" : "false");
+      });
+      try {
+        localStorage.setItem(TOD_KEY, todFilter);
+        localStorage.setItem(DOW_KEY, dowFilter);
+      } catch (err) { /* ignore */ }
     }
 
     todButtons.forEach((b) => {
-      b.addEventListener("click", () => applyTodFilter(b.dataset.todFilter));
+      b.addEventListener("click", () => {
+        todFilter = b.dataset.todFilter;
+        applyFilters();
+      });
     });
-    let saved = "all";
-    try { saved = localStorage.getItem(TOD_KEY) || "all"; } catch (err) { saved = "all"; }
-    if (![...todButtons].some((b) => b.dataset.todFilter === saved)) saved = "all";
-    if (todButtons.length) applyTodFilter(saved);
+    dowButtons.forEach((b) => {
+      b.addEventListener("click", () => {
+        dowFilter = b.dataset.dowFilter;
+        applyFilters();
+      });
+    });
+    try { todFilter = localStorage.getItem(TOD_KEY) || "all"; } catch (err) { todFilter = "all"; }
+    try { dowFilter = localStorage.getItem(DOW_KEY) || "all"; } catch (err) { dowFilter = "all"; }
+    if (![...todButtons].some((b) => b.dataset.todFilter === todFilter)) todFilter = "all";
+    if (![...dowButtons].some((b) => b.dataset.dowFilter === dowFilter)) dowFilter = "all";
+    if (todButtons.length || dowButtons.length) applyFilters();
 
     themeBtn.addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";

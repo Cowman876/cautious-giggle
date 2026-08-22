@@ -61,6 +61,22 @@ def time_of_day_bucket(dt: datetime) -> str:
     return "afternoon"
 
 
+WEEKDAYS = (
+    ("sun", "Sun"),
+    ("mon", "Mon"),
+    ("tue", "Tue"),
+    ("wed", "Wed"),
+    ("thu", "Thu"),
+    ("fri", "Fri"),
+    ("sat", "Sat"),
+)
+
+
+def weekday_bucket(dt: datetime) -> str:
+    """Sunday-first weekday key: sun, mon, ... sat."""
+    return WEEKDAYS[int(dt.strftime("%w"))][0]
+
+
 def _run_refresh(days: int) -> None:
     with _refresh_lock:
         remaining = teeon.cooldown_remaining()
@@ -92,6 +108,7 @@ def _load_payload(now: datetime | None = None) -> dict | None:
 
     still_actionable = []
     tod_counts = {"morning": 0, "midday": 0, "afternoon": 0}
+    dow_counts = {key: 0 for key, _label in WEEKDAYS}
     for rec in data.get("recommendations", []):
         try:
             leave_by = datetime.fromisoformat(rec["leave_home_by"])
@@ -100,8 +117,11 @@ def _load_payload(now: datetime | None = None) -> dict | None:
             continue
         if leave_by >= now:
             bucket = time_of_day_bucket(tee_at)
+            weekday = weekday_bucket(tee_at)
             rec["time_of_day"] = bucket
+            rec["weekday"] = weekday
             tod_counts[bucket] += 1
+            dow_counts[weekday] += 1
             still_actionable.append(rec)
 
     groups: OrderedDict[str, list] = OrderedDict()
@@ -111,10 +131,15 @@ def _load_payload(now: datetime | None = None) -> dict | None:
 
     data["recommendations"] = still_actionable
     data["tod_counts"] = tod_counts
+    data["weekdays"] = [
+        {"key": key, "label": label, "count": dow_counts[key]}
+        for key, label in WEEKDAYS
+    ]
     data["days"] = [
         {
             "key": key,
             "label": _friendly_day(recs[0]["tee_time"]["time"]),
+            "weekday": recs[0]["weekday"],
             "recommendations": recs,
         }
         for key, recs in groups.items()
