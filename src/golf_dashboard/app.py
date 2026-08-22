@@ -52,6 +52,15 @@ def _score_class(score: float) -> str:
     return "low"
 
 
+def time_of_day_bucket(dt: datetime) -> str:
+    """before 10am / 10am–1pm / after 1pm. 1:00 PM counts as after 1pm."""
+    if dt.hour < 10:
+        return "morning"
+    if dt.hour < 13:
+        return "midday"
+    return "afternoon"
+
+
 def _run_refresh(days: int) -> None:
     with _refresh_lock:
         remaining = teeon.cooldown_remaining()
@@ -82,12 +91,17 @@ def _load_payload(now: datetime | None = None) -> dict | None:
         now = datetime.now()
 
     still_actionable = []
+    tod_counts = {"morning": 0, "midday": 0, "afternoon": 0}
     for rec in data.get("recommendations", []):
         try:
             leave_by = datetime.fromisoformat(rec["leave_home_by"])
+            tee_at = datetime.fromisoformat(rec["tee_time"]["time"])
         except (KeyError, TypeError, ValueError):
             continue
         if leave_by >= now:
+            bucket = time_of_day_bucket(tee_at)
+            rec["time_of_day"] = bucket
+            tod_counts[bucket] += 1
             still_actionable.append(rec)
 
     groups: OrderedDict[str, list] = OrderedDict()
@@ -96,6 +110,7 @@ def _load_payload(now: datetime | None = None) -> dict | None:
         groups.setdefault(day_key, []).append(rec)
 
     data["recommendations"] = still_actionable
+    data["tod_counts"] = tod_counts
     data["days"] = [
         {
             "key": key,

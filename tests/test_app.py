@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta
 
-from golf_dashboard.app import create_app
+from golf_dashboard.app import create_app, time_of_day_bucket
 
 
 FUTURE = (datetime.now() + timedelta(days=2)).replace(hour=8, minute=0, second=0, microsecond=0)
@@ -50,6 +50,14 @@ def _client(monkeypatch, tmp_path, payload=None, missing=False):
     return create_app().test_client()
 
 
+def test_time_of_day_buckets():
+    day = datetime(2026, 8, 23, 0, 0, 0)
+    assert time_of_day_bucket(day.replace(hour=9, minute=59)) == "morning"
+    assert time_of_day_bucket(day.replace(hour=10, minute=0)) == "midday"
+    assert time_of_day_bucket(day.replace(hour=12, minute=59)) == "midday"
+    assert time_of_day_bucket(day.replace(hour=13, minute=0)) == "afternoon"
+
+
 def test_empty_dashboard(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path, missing=True)
     res = client.get("/")
@@ -67,6 +75,10 @@ def test_dashboard_shows_grouped_tee_time(monkeypatch, tmp_path):
     assert "spot" in body
     assert "Book on Tee-On" in body
     assert FUTURE.strftime("%A") in body
+    assert 'data-tod="morning"' in body
+    assert "Before 10am" in body
+    assert "10am–1pm" in body
+    assert "After 1pm" in body
 
 
 def test_stale_leave_home_times_are_hidden(monkeypatch, tmp_path):
