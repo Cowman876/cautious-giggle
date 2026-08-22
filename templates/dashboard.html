@@ -132,11 +132,13 @@
           </p>
         </div>
         <div class="actions">
-          <button class="refresh" id="refresh-btn" type="button">Refresh now</button>
+          <button class="refresh" id="refresh-btn" type="button"{% if cooldown_label %} disabled{% endif %}>
+            {% if cooldown_label %}Wait {{ cooldown_label }}{% else %}Refresh now{% endif %}
+          </button>
         </div>
       </div>
       <p class="status{% if refresh_error %} error{% endif %}" id="status">
-        {% if refresh_running %}Refreshing tee sheet, weather, and calendar…{% elif refresh_error %}{{ refresh_error }}{% endif %}
+        {% if refresh_running %}Refreshing tee sheet, weather, and calendar…{% elif refresh_error %}{{ refresh_error }}{% elif cooldown_label %}Tee-On cooldown: next check in {{ cooldown_label }}. This is on purpose so their bot protection doesn't lock the account.{% endif %}
       </p>
     </div>
   </header>
@@ -180,7 +182,7 @@
     {% else %}
       <p class="empty">No data yet. Run <code>golf-dashboard refresh</code> first, or hit Refresh now.</p>
     {% endif %}
-    <p class="hint">This dashboard only recommends times — it never books for you. Refresh opens a visible Chromium window to log into Tee-On.</p>
+    <p class="hint">This dashboard only recommends times — it never books for you. Refresh logs into Tee-On once, slowly pages a few days, then waits at least 45 minutes before it will do that again.</p>
   </main>
 
   <script>
@@ -189,9 +191,15 @@
     let knownGeneratedAt = {{ (data.generated_at if data else none) | tojson }};
     let polling = false;
 
-    function setBusy(busy, message) {
-      btn.disabled = busy;
-      btn.textContent = busy ? "Refreshing…" : "Refresh now";
+    function setBusy(busy, message, cooldownLabel) {
+      btn.disabled = busy || Boolean(cooldownLabel);
+      if (busy) {
+        btn.textContent = "Refreshing…";
+      } else if (cooldownLabel) {
+        btn.textContent = "Wait " + cooldownLabel;
+      } else {
+        btn.textContent = "Refresh now";
+      }
       statusEl.textContent = message || "";
       statusEl.classList.toggle("error", Boolean(message) && !busy && message !== "");
     }
@@ -231,11 +239,21 @@
     }
 
     btn.addEventListener("click", async () => {
-      if (polling) return;
-      setBusy(true, "Logging into Tee-On and pulling weather + calendar…");
+      if (polling || btn.disabled) return;
+      setBusy(true, "Logging into Tee-On slowly — one login, a few days, then we back off.");
       statusEl.classList.remove("error");
       try {
-        await fetch("/refresh", { method: "POST" });
+        const res = await fetch("/refresh", { method: "POST" });
+        const payload = await res.json();
+        if (!payload.ok) {
+          if (payload.reason === "cooldown") {
+            const mins = Math.max(1, Math.ceil((payload.retry_after_seconds || 0) / 60));
+            setBusy(false, payload.message || "Refresh skipped.", mins + " min");
+          } else {
+            setBusy(false, payload.message || "Refresh skipped.");
+          }
+          return;
+        }
         await pollStatus();
       } catch (err) {
         setBusy(false, "Refresh request failed.");

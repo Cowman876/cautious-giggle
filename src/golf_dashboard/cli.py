@@ -37,7 +37,13 @@ def _recommendation_to_dict(rec: Recommendation) -> dict:
     return d
 
 
-def refresh(days: int) -> list[dict]:
+def refresh(days: int, *, force: bool = False) -> list[dict]:
+    days = teeon.clamp_lookahead_days(days)
+    if force:
+        print("WARNING: --force skips the Tee-On cooldown. Don't make a habit of it.")
+    else:
+        teeon.raise_if_cooling_down()
+
     settings = Settings.load()
     lat, lon = _course_coordinates(settings)
 
@@ -112,7 +118,17 @@ def main() -> None:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     refresh_parser = subparsers.add_parser("refresh", help="Pull fresh data")
-    refresh_parser.add_argument("--days", type=int, default=7)
+    refresh_parser.add_argument(
+        "--days",
+        type=int,
+        default=teeon.DEFAULT_LOOKAHEAD_DAYS,
+        help=f"Days to look ahead (max {teeon.MAX_LOOKAHEAD_DAYS}).",
+    )
+    refresh_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Bypass the Tee-On cooldown. Use only if you really need a fresh sheet.",
+    )
 
     serve_parser = subparsers.add_parser("serve", help="Run the local web dashboard")
     serve_parser.add_argument("--port", type=int, default=5000)
@@ -122,22 +138,27 @@ def main() -> None:
         default=0,
         metavar="MINUTES",
         help=(
-            "Auto-refresh the cache every N minutes while the dashboard is "
-            "running (0 = off). Each refresh opens a headed Chromium window "
-            "because Tee-On blocks headless browsers."
+            "Auto-refresh while the dashboard is running (0 = off, recommended). "
+            f"Values under {teeon.MIN_AUTO_REFRESH_MINUTES} minutes are raised "
+            "to that floor so we don't log into Tee-On all day."
         ),
     )
     serve_parser.add_argument(
         "--days",
         type=int,
-        default=7,
-        help="Days to look ahead when auto-refreshing or using the dashboard Refresh button.",
+        default=teeon.DEFAULT_LOOKAHEAD_DAYS,
+        help=f"Days to look ahead when refreshing (max {teeon.MAX_LOOKAHEAD_DAYS}).",
     )
 
     args = parser.parse_args()
 
     if args.command == "refresh":
-        refresh(args.days)
+        try:
+            refresh(args.days, force=args.force)
+        except teeon.TeeOnCooldown as exc:
+            raise SystemExit(str(exc)) from exc
+        except teeon.TeeOnThrottled as exc:
+            raise SystemExit(str(exc)) from exc
     elif args.command == "serve":
         from .app import create_app
 

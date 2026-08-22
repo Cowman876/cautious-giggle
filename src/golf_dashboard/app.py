@@ -8,10 +8,11 @@ import atexit
 import json
 import threading
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import Flask, jsonify, render_template
 
+from . import teeon
 from .cli import CACHE_FILE, refresh as refresh_cache
 from .config import PROJECT_ROOT
 
@@ -53,6 +54,13 @@ def _score_class(score: float) -> str:
 
 def _run_refresh(days: int) -> None:
     with _refresh_lock:
+        remaining = teeon.cooldown_remaining()
+        if remaining > timedelta(0):
+            print(
+                "Skipping Tee-On pull; "
+                f"{teeon.format_remaining(remaining)} left on cooldown."
+            )
+            return
         _refresh_state["running"] = True
         _refresh_state["last_error"] = None
         _refresh_state["last_started_at"] = datetime.now().isoformat()
@@ -99,7 +107,18 @@ def _load_payload(now: datetime | None = None) -> dict | None:
     return data
 
 
-def create_app(refresh_every_minutes: int = 0, refresh_days: int = 7) -> Flask:
+def create_app(
+    refresh_every_minutes: int = 0,
+    refresh_days: int = teeon.DEFAULT_LOOKAHEAD_DAYS,
+) -> Flask:
+    refresh_days = teeon.clamp_lookahead_days(refresh_days)
+    if 0 < refresh_every_minutes < teeon.MIN_AUTO_REFRESH_MINUTES:
+        print(
+            f"--refresh-every {refresh_every_minutes} is too aggressive for Tee-On; "
+            f"using {teeon.MIN_AUTO_REFRESH_MINUTES} minutes instead."
+        )
+        refresh_every_minutes = teeon.MIN_AUTO_REFRESH_MINUTES
+
     app = Flask(__name__, template_folder=str(PROJECT_ROOT / "templates"))
     app.jinja_env.filters["friendly_dt"] = _friendly_dt
     app.jinja_env.filters["friendly_clock"] = _friendly_clock
@@ -107,16 +126,36 @@ def create_app(refresh_every_minutes: int = 0, refresh_days: int = 7) -> Flask:
 
     @app.route("/")
     def dashboard():
+        remaining = teeon.cooldown_remaining()
         return render_template(
             "dashboard.html",
             data=_load_payload(),
             refresh_every_minutes=refresh_every_minutes,
             refresh_running=_refresh_state["running"],
             refresh_error=_refresh_state["last_error"],
+            cooldown_seconds=int(remaining.total_seconds()),
+            cooldown_label=teeon.format_remaining(remaining)
+            if remaining > timedelta(0)
+            else None,
         )
 
     @app.post("/refresh")
     def trigger_refresh():
+        remaining = teeon.cooldown_remaining()
+        if remaining > timedelta(0):
+            return jsonify(
+                {
+                    "ok": False,
+                    "running": False,
+                    "reason": "cooldown",
+                    "retry_after_seconds": int(remaining.total_seconds()),
+                    "message": (
+                        "Tee-On cooldown: wait "
+                        f"{teeon.format_remaining(remaining)} so we don't "
+                        "trip their rate limit."
+                    ),
+                }
+            ), 429
         threading.Thread(
             target=_run_refresh, args=(refresh_days,), daemon=True
         ).start()
@@ -130,6 +169,7 @@ def create_app(refresh_every_minutes: int = 0, refresh_days: int = 7) -> Flask:
             payload = json.loads(CACHE_FILE.read_text())
             generated_at = payload.get("generated_at")
             count = len(payload.get("recommendations", []))
+        remaining = teeon.cooldown_remaining()
         return jsonify(
             {
                 "running": _refresh_state["running"],
@@ -138,6 +178,7 @@ def create_app(refresh_every_minutes: int = 0, refresh_days: int = 7) -> Flask:
                 "last_finished_at": _refresh_state["last_finished_at"],
                 "generated_at": generated_at,
                 "recommendation_count": count,
+                "retry_after_seconds": int(remaining.total_seconds()),
             }
         )
 

@@ -48,6 +48,7 @@ Fill in `.env`:
 
 - **Headed Chromium only.** Tee-On's bot protection rejects headless Chrome (`Your session has timed out or too many requests`), so every refresh pops a visible browser window.
 - **Occupancy, not a spots count.** Each row's player cell lists occupied seats as comma-separated names (or generic `Member`/`Golfer`/`Guest` labels). Open spots = 4 minus however many entries are listed.
+- **Be polite.** One login per refresh, a pause between days, 3 days by default (5 max), a 45-minute cooldown, and an immediate stop + 6-hour backoff if Tee-On even hints at rate-limiting. Don't spam Refresh.
 
 If Tee-On changes the page, run `python tools/inspect_teeon.py` and drop overrides in `teeon_selectors.json` at the project root (gitignored).
 
@@ -60,19 +61,19 @@ If Tee-On changes the page, run `python tools/inspect_teeon.py` and drop overrid
 ### 5. Run it
 
 ```bash
-golf-dashboard refresh          # pulls weather + calendar + tee sheet, writes the cache
-golf-dashboard refresh --days 3 # only look at the next 3 days
+golf-dashboard refresh          # next 3 days of weather + calendar + tee sheet
+golf-dashboard refresh --days 5 # max lookahead; extra days are ignored
 golf-dashboard serve            # dashboard at http://localhost:5000
-golf-dashboard serve --refresh-every 180  # same, plus auto-refresh every 3 hours
 ```
 
-The dashboard has a **Refresh now** button that runs the same pull in the background. `--refresh-every N` uses APScheduler to repeat that pull every N minutes while `serve` is running (the first scheduled pull waits N minutes; use the button if you want one immediately). Either way a Chromium window will appear for the Tee-On login.
+The dashboard has a **Refresh now** button. Leave auto-refresh off unless you really want it — if you pass `--refresh-every`, anything under 6 hours is raised to 6 hours so this doesn't log into Tee-On all day. A cooldown file in `data/cache/` blocks another Tee-On login for 45 minutes after each check (`--force` on the CLI skips that; don't).
 
 ## Notes on the Tee-On integration
 
-Tee-On doesn't expose a public booking API, so this logs into the real site as you, using credentials only you have. That's fine for your own account/personal use, but two things to keep in mind:
+Tee-On doesn't expose a public booking API, so this logs into the real site as you, using credentials only you have. Treat that login like you would in a browser:
 
 - Credentials live only in your local `.env` (gitignored) — never commit them.
+- A couple of checks a day is plenty. The cooldown exists so a stuck refresh loop can't lock the account.
 - If Fox Hollow changes their site, the selectors in `teeon.py` / `teeon_selectors.json` will need updating — re-run `tools/inspect_teeon.py` to check.
 
 ## Tests
@@ -106,6 +107,6 @@ tests/test_app.py           # dashboard empty/stale/refresh endpoints
 
 ## Possible next steps
 
-- Push notifications (e.g. Pushover/ntfy) when a high-score window opens up.
+- Push notifications (e.g. Pushover/ntfy) when a high-score window opens up — still on-demand, not a tighter scrape loop.
 - One-click "book this" once the recommend-only flow has proven reliable.
 - Traffic-aware drive times, if a paid routing API is worth it later.
