@@ -15,6 +15,7 @@ from flask import Flask, jsonify, render_template
 from . import teeon
 from .cli import CACHE_FILE, refresh as refresh_cache
 from .config import PROJECT_ROOT
+from .weather import compass_label
 
 _refresh_lock = threading.Lock()
 _refresh_state: dict = {
@@ -77,6 +78,23 @@ def weekday_bucket(dt: datetime) -> str:
     return WEEKDAYS[int(dt.strftime("%w"))][0]
 
 
+def weather_icon(condition: str | None) -> str:
+    text = (condition or "").lower()
+    if "thunder" in text:
+        return "⛈"
+    if "snow" in text:
+        return "❄"
+    if "rain" in text or "drizzle" in text or "shower" in text:
+        return "🌧"
+    if "fog" in text:
+        return "🌫"
+    if "overcast" in text or "cloud" in text:
+        return "☁"
+    if "clear" in text:
+        return "☀"
+    return "🌤"
+
+
 def _run_refresh(days: int) -> None:
     with _refresh_lock:
         remaining = teeon.cooldown_remaining()
@@ -129,6 +147,16 @@ def _load_payload(now: datetime | None = None) -> dict | None:
         day_key = rec["tee_time"]["time"][:10]
         groups.setdefault(day_key, []).append(rec)
 
+    if still_actionable:
+        best = max(
+            still_actionable,
+            key=lambda r: (
+                r["score"],
+                -datetime.fromisoformat(r["tee_time"]["time"]).timestamp(),
+            ),
+        )
+        best["recommended"] = True
+
     data["recommendations"] = still_actionable
     data["tod_counts"] = tod_counts
     data["weekdays"] = [
@@ -163,6 +191,8 @@ def create_app(
     app.jinja_env.filters["friendly_dt"] = _friendly_dt
     app.jinja_env.filters["friendly_clock"] = _friendly_clock
     app.jinja_env.filters["score_class"] = _score_class
+    app.jinja_env.filters["compass"] = compass_label
+    app.jinja_env.filters["weather_icon"] = weather_icon
 
     @app.route("/")
     def dashboard():

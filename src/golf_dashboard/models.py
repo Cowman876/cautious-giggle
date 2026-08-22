@@ -27,6 +27,13 @@ class WeatherPoint:
     wind_speed_kmh: float
     precipitation_probability_pct: float
     condition: str  # short human-readable summary, e.g. "Partly cloudy"
+    feels_like_c: float | None = None
+    humidity_pct: float | None = None
+    precipitation_mm: float | None = None
+    cloud_cover_pct: float | None = None
+    wind_gusts_kmh: float | None = None
+    wind_direction_deg: float | None = None
+    uv_index: float | None = None
 
 
 @dataclass(frozen=True)

@@ -13,46 +13,54 @@
   </script>
   <style>
     :root, [data-theme="dark"] {
-      --bg: #0b0f0d;
-      --bg-spot: #13241c;
-      --card: #141b18;
-      --card-hover: #1a2320;
-      --ink: #eef3ef;
-      --muted: #93a199;
-      --line: rgba(212, 181, 106, 0.16);
-      --brass: #d4b56a;
-      --brass-dim: rgba(212, 181, 106, 0.12);
-      --green: #3faf78;
-      --good: #6ee7a0;
-      --good-bg: rgba(110, 231, 160, 0.12);
-      --mid: #e3c26a;
-      --mid-bg: rgba(227, 194, 106, 0.12);
-      --low: #f0a0a0;
-      --low-bg: rgba(240, 160, 160, 0.12);
-      --status: #cbb98a;
-      --error: #ffb4b4;
-      --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      --bg: #070b16;
+      --bg-spot: #1a1548;
+      --card: #12182c;
+      --card-hover: #182038;
+      --ink: #f4f7ff;
+      --muted: #9aa6c4;
+      --line: rgba(110, 168, 255, 0.16);
+      --brass: #6ea8ff;
+      --brass-dim: rgba(110, 168, 255, 0.12);
+      --green: #c8ff4d;
+      --pick: #c8ff4d;
+      --wx: #5eead4;
+      --wx-bg: rgba(94, 234, 212, 0.08);
+      --good: #c8ff4d;
+      --good-bg: rgba(200, 255, 77, 0.12);
+      --mid: #ffb020;
+      --mid-bg: rgba(255, 176, 32, 0.14);
+      --low: #ff5d7a;
+      --low-bg: rgba(255, 93, 122, 0.14);
+      --status: #9bb7ff;
+      --error: #ff8fa3;
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      --on-pick: #10140a;
     }
     [data-theme="light"] {
-      --bg: #f3efe6;
-      --bg-spot: #dce8df;
-      --card: #fffcf6;
+      --bg: #eef2fb;
+      --bg-spot: #d9e4ff;
+      --card: #ffffff;
       --card-hover: #fff;
-      --ink: #17201c;
-      --muted: #5d6a63;
-      --line: rgba(28, 61, 46, 0.12);
-      --brass: #9a7420;
-      --brass-dim: rgba(154, 116, 32, 0.1);
-      --green: #1f7a4c;
-      --good: #1f7a4c;
-      --good-bg: #e5f5ea;
-      --mid: #8a6a12;
-      --mid-bg: #fff4d6;
-      --low: #a33;
-      --low-bg: #fbeaea;
-      --status: #7a6840;
-      --error: #a33;
-      --shadow: 0 8px 24px rgba(23, 32, 28, 0.08);
+      --ink: #10182c;
+      --muted: #5b6788;
+      --line: rgba(37, 99, 235, 0.14);
+      --brass: #2563eb;
+      --brass-dim: rgba(37, 99, 235, 0.08);
+      --green: #65a30d;
+      --pick: #65a30d;
+      --wx: #0f766e;
+      --wx-bg: #e6f7f4;
+      --good: #4d7c0f;
+      --good-bg: #ecfccb;
+      --mid: #b45309;
+      --mid-bg: #fff7ed;
+      --low: #be123c;
+      --low-bg: #ffe4e6;
+      --status: #3b5bdb;
+      --error: #be123c;
+      --shadow: 0 10px 28px rgba(16, 24, 44, 0.08);
+      --on-pick: #10200a;
     }
     * { box-sizing: border-box; }
     html, body { min-height: 100%; }
@@ -113,12 +121,12 @@
     [data-theme="light"] .icon-moon { display: none; }
     button.refresh {
       background: var(--brass);
-      color: #14110c;
+      color: #061018;
       border-radius: 999px;
       padding: 0.5rem 1rem;
       font-weight: 700;
     }
-    [data-theme="light"] button.refresh { color: #fff; background: var(--green); }
+    [data-theme="light"] button.refresh { color: #fff; background: var(--brass); }
     button.refresh:disabled { opacity: 0.55; cursor: wait; }
     .status { font-size: 0.84rem; color: var(--status); min-height: 1.15em; margin: 0.65rem 0 0; }
     .status.error { color: var(--error); }
@@ -156,14 +164,12 @@
     }
     .tod button[aria-pressed="true"] {
       background: var(--brass);
-      color: #14110c;
+      color: #061018;
       border-color: var(--brass);
       font-weight: 700;
     }
     [data-theme="light"] .tod button[aria-pressed="true"] {
-      background: var(--green);
       color: #fff;
-      border-color: var(--green);
     }
     main { max-width: 880px; margin: 0 auto; padding: 1.15rem 1rem 3.5rem; }
     .day { margin-top: 1.35rem; }
@@ -178,34 +184,118 @@
     .rec {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 1rem 1.1rem 0.95rem;
-      margin-bottom: 0.7rem;
+      border-radius: 18px;
+      padding: 1rem 1.1rem 1rem;
+      margin-bottom: 0.8rem;
       box-shadow: var(--shadow);
-      transition: transform 0.15s ease, background 0.15s ease;
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
     }
     .rec:hover { background: var(--card-hover); transform: translateY(-1px); }
-    .rec.good { box-shadow: inset 3px 0 0 var(--green), var(--shadow); }
-    .rec.mid { box-shadow: inset 3px 0 0 var(--mid), var(--shadow); }
-    .rec.low { box-shadow: inset 3px 0 0 var(--low), var(--shadow); }
+    .pick {
+      display: none;
+      align-items: center;
+      gap: 0.4rem;
+      margin: 0 0 0.7rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--pick);
+    }
+    .rec.recommended {
+      border-color: var(--pick);
+      box-shadow: 0 0 0 1px var(--pick), 0 0 42px rgba(200, 255, 77, 0.22), var(--shadow);
+    }
+    [data-theme="light"] .rec.recommended {
+      box-shadow: 0 0 0 2px var(--pick), 0 16px 40px rgba(101, 163, 13, 0.18);
+    }
+    .rec.recommended .pick { display: flex; }
+    .rec.recommended .tee-time { font-size: 1.7rem; }
     .rec-header {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      gap: 0.75rem;
+      align-items: center;
+      gap: 0.9rem;
     }
-    .tee-time { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-    .score {
-      font-size: 0.78rem;
+    .tee-time { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+    .score-wrap { text-align: center; flex: 0 0 auto; }
+    .score-ring {
+      --p: 0;
+      width: 5.6rem;
+      height: 5.6rem;
+      border-radius: 50%;
+      background: conic-gradient(var(--ring) calc(var(--p) * 1%), rgba(255,255,255,0.08) 0);
+      display: grid;
+      place-items: center;
+      position: relative;
+      box-shadow: 0 0 22px color-mix(in srgb, var(--ring) 45%, transparent);
+    }
+    .score-ring::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border-radius: 50%;
+      background: var(--card);
+    }
+    .score-ring.good { --ring: var(--good); }
+    .score-ring.mid { --ring: var(--mid); }
+    .score-ring.low { --ring: var(--low); }
+    .score-ring > div { position: relative; z-index: 1; text-align: center; }
+    .score-num {
+      position: relative;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--ring);
+      line-height: 1;
+    }
+    .score-den {
+      position: relative;
+      display: block;
+      font-size: 0.62rem;
       font-weight: 700;
-      padding: 0.2rem 0.58rem;
-      border-radius: 999px;
-      background: var(--good-bg);
-      color: var(--good);
-      white-space: nowrap;
+      letter-spacing: 0.08em;
+      color: var(--muted);
     }
-    .score.mid { background: var(--mid-bg); color: var(--mid); }
-    .score.low { background: var(--low-bg); color: var(--low); }
+    .rec.recommended .score-ring {
+      width: 6.5rem;
+      height: 6.5rem;
+      box-shadow: 0 0 36px color-mix(in srgb, var(--pick) 55%, transparent);
+    }
+    .rec.recommended .score-num { font-size: 2rem; color: var(--pick); }
+    .wx {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.85rem 1rem;
+      align-items: center;
+      margin-top: 0.9rem;
+      padding: 0.85rem 0.95rem;
+      background: var(--wx-bg);
+      border: 1px solid color-mix(in srgb, var(--wx) 22%, transparent);
+      border-radius: 14px;
+    }
+    .wx-hero { display: flex; align-items: center; gap: 0.55rem; }
+    .wx-icon { font-size: 2rem; line-height: 1; }
+    .wx-temp { font-size: 2.15rem; font-weight: 800; letter-spacing: -0.04em; color: var(--wx); line-height: 1; }
+    .wx-cond { color: var(--ink); font-weight: 650; }
+    .wx-feels { color: var(--muted); font-size: 0.82rem; margin-top: 0.15rem; }
+    .rain-track {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      margin: 0.35rem 0 0.55rem;
+    }
+    [data-theme="light"] .rain-track { background: rgba(16, 24, 44, 0.08); }
+    .rain-fill { height: 100%; background: var(--wx); border-radius: inherit; }
+    .wx-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr));
+      gap: 0.35rem 0.7rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .wx-metrics strong { color: var(--ink); font-weight: 650; }
     .facts {
       display: flex;
       flex-wrap: wrap;
@@ -226,7 +316,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 0.75rem;
-      margin-top: 0.8rem;
+      margin-top: 0.85rem;
     }
     a.book {
       display: inline-flex;
@@ -238,6 +328,13 @@
       letter-spacing: 0.02em;
     }
     a.book:hover { text-decoration: underline; }
+    .rec.recommended a.book {
+      background: var(--pick);
+      color: var(--on-pick);
+      border-radius: 999px;
+      padding: 0.45rem 0.9rem;
+      text-decoration: none;
+    }
     .empty { color: var(--muted); padding: 2.6rem 0; text-align: center; }
     .hint { color: var(--muted); font-size: 0.8rem; margin-top: 1.4rem; opacity: 0.85; }
     code { font-size: 0.86em; }
@@ -248,6 +345,12 @@
       .actions { flex-shrink: 0; padding-top: 0.15rem; }
       header h1 { font-size: 1.18rem; }
       .tee-time { font-size: 1.18rem; }
+      .rec.recommended .tee-time { font-size: 1.35rem; }
+      .score-ring { width: 4.8rem; height: 4.8rem; }
+      .rec.recommended .score-ring { width: 5.6rem; height: 5.6rem; }
+      .score-num { font-size: 1.35rem; }
+      .rec.recommended .score-num { font-size: 1.6rem; }
+      .wx { grid-template-columns: 1fr; }
       .rec { padding: 0.9rem 0.95rem; }
       button.refresh { padding: 0.45rem 0.8rem; }
     }
@@ -322,24 +425,69 @@
           <h2>{{ day.label }}</h2>
           {% for rec in day.recommendations %}
             {% set klass = rec.score | score_class %}
-            <article class="rec {{ klass }}" data-tod="{{ rec.time_of_day }}" data-dow="{{ rec.weekday }}">
+            <article class="rec {{ klass }}{% if rec.recommended %} recommended{% endif %}" data-tod="{{ rec.time_of_day }}" data-dow="{{ rec.weekday }}" data-score="{{ rec.score }}">
+              <div class="pick">Recommended tee time</div>
               <div class="rec-header">
-                <span class="tee-time">{{ rec.tee_time.time | friendly_clock }}</span>
-                <span class="score {{ klass }}">{{ rec.score | round(0) | int }}</span>
+                <div>
+                  <span class="tee-time">{{ rec.tee_time.time | friendly_clock }}</span>
+                </div>
+                <div class="score-wrap">
+                  <div class="score-ring {{ klass }}" style="--p: {{ rec.score | round(0) | int }}">
+                    <div>
+                      <span class="score-num">{{ rec.score | round(0) | int }}</span>
+                      <span class="score-den">/100</span>
+                    </div>
+                  </div>
+                </div>
               </div>
+              {% if rec.weather %}
+                <div class="wx">
+                  <div class="wx-hero">
+                    <span class="wx-icon" aria-hidden="true">{{ rec.weather.condition | weather_icon }}</span>
+                    <div>
+                      <div class="wx-temp">{{ rec.weather.temperature_c | round(0) | int }}°</div>
+                      <div class="wx-cond">{{ rec.weather.condition }}</div>
+                      {% if rec.weather.get('feels_like_c') is not none %}
+                        <div class="wx-feels">Feels {{ rec.weather.feels_like_c | round(0) | int }}°</div>
+                      {% endif %}
+                    </div>
+                  </div>
+                  <div>
+                    <div class="wx-metrics">
+                      <span>Rain <strong>{{ rec.weather.precipitation_probability_pct | round(0) | int }}%</strong></span>
+                    </div>
+                    <div class="rain-track" aria-hidden="true">
+                      <div class="rain-fill" style="width: {{ rec.weather.precipitation_probability_pct | round(0) | int }}%"></div>
+                    </div>
+                    <div class="wx-metrics">
+                      {% if rec.weather.get('precipitation_mm') is not none %}
+                        <span>Precip <strong>{{ rec.weather.precipitation_mm }} mm</strong></span>
+                      {% endif %}
+                      <span>Wind <strong>{{ rec.weather.wind_speed_kmh | round(0) | int }} km/h{% if rec.weather.get('wind_direction_deg') is not none %} {{ rec.weather.wind_direction_deg | compass }}{% endif %}</strong></span>
+                      {% if rec.weather.get('wind_gusts_kmh') is not none %}
+                        <span>Gusts <strong>{{ rec.weather.wind_gusts_kmh | round(0) | int }} km/h</strong></span>
+                      {% endif %}
+                      {% if rec.weather.get('humidity_pct') is not none %}
+                        <span>Humidity <strong>{{ rec.weather.humidity_pct | round(0) | int }}%</strong></span>
+                      {% endif %}
+                      {% if rec.weather.get('cloud_cover_pct') is not none %}
+                        <span>Cloud <strong>{{ rec.weather.cloud_cover_pct | round(0) | int }}%</strong></span>
+                      {% endif %}
+                      {% if rec.weather.get('uv_index') is not none %}
+                        <span>UV <strong>{{ rec.weather.uv_index | round(0) | int }}</strong></span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
               <div class="facts">
                 <span><strong>{{ rec.tee_time.players_available }}</strong> spot{{ 's' if rec.tee_time.players_available != 1 }}</span>
-                {% if rec.weather %}
-                  <span><strong>{{ rec.weather.temperature_c | round(0) | int }}°</strong> {{ rec.weather.condition.lower() }}</span>
-                  <span><strong>{{ rec.weather.precipitation_probability_pct | round(0) | int }}%</strong> rain</span>
-                  <span><strong>{{ rec.weather.wind_speed_kmh | round(0) | int }}</strong> km/h</span>
-                {% endif %}
                 <span>Leave <strong>{{ rec.leave_home_by | friendly_clock }}</strong></span>
                 <span>{{ rec.drive_minutes_home_to_mcd }}+{{ rec.drive_minutes_mcd_to_course }} min via McD</span>
               </div>
               <div class="rec-footer">
                 {% if rec.tee_time.booking_url %}
-                  <a class="book" href="{{ rec.tee_time.booking_url }}" target="_blank" rel="noopener">Book on Tee-On →</a>
+                  <a class="book" href="{{ rec.tee_time.booking_url }}" target="_blank" rel="noopener">{% if rec.recommended %}Book this time →{% else %}Book on Tee-On →{% endif %}</a>
                 {% endif %}
               </div>
             </article>
@@ -383,6 +531,21 @@
       });
       const anyVisible = [...recs].some((r) => !r.hidden);
       if (filterEmpty) filterEmpty.hidden = recs.length === 0 || anyVisible;
+      recs.forEach((el) => el.classList.remove("recommended"));
+      const visible = [...recs].filter((r) => !r.hidden);
+      if (visible.length) {
+        const best = visible.reduce((a, b) =>
+          Number(b.dataset.score) > Number(a.dataset.score) ? b : a
+        );
+        best.classList.add("recommended");
+        const book = best.querySelector("a.book");
+        if (book) book.textContent = "Book this time →";
+        recs.forEach((el) => {
+          if (el === best) return;
+          const other = el.querySelector("a.book");
+          if (other) other.textContent = "Book on Tee-On →";
+        });
+      }
       todButtons.forEach((b) => {
         b.setAttribute("aria-pressed", b.dataset.todFilter === todFilter ? "true" : "false");
       });

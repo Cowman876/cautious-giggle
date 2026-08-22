@@ -1,7 +1,13 @@
 import json
 from datetime import datetime, timedelta
 
-from golf_dashboard.app import create_app, time_of_day_bucket, weekday_bucket
+from golf_dashboard.app import (
+    create_app,
+    time_of_day_bucket,
+    weather_icon,
+    weekday_bucket,
+)
+from golf_dashboard.weather import compass_label
 
 
 FUTURE = (datetime.now() + timedelta(days=2)).replace(hour=8, minute=0, second=0, microsecond=0)
@@ -64,6 +70,14 @@ def test_weekday_buckets():
     assert weekday_bucket(datetime(2026, 8, 22, 8, 0)) == "sat"
 
 
+def test_compass_and_weather_icon():
+    assert compass_label(0) == "N"
+    assert compass_label(90) == "E"
+    assert compass_label(None) is None
+    assert weather_icon("Heavy drizzle") == "🌧"
+    assert weather_icon("Clear") == "☀"
+
+
 def test_empty_dashboard(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path, missing=True)
     res = client.get("/")
@@ -90,6 +104,31 @@ def test_dashboard_shows_grouped_tee_time(monkeypatch, tmp_path):
     assert 'data-dow-filter="sun"' in body
     assert 'data-dow="' in body
     assert FUTURE.strftime("%a")[:3] in body
+    assert "recommended" in body
+    assert "Recommended tee time" in body
+    assert "/100" in body
+    assert "Rain" in body
+
+
+def test_highest_score_is_the_recommended_tee_time(monkeypatch, tmp_path):
+    low = _payload()
+    high_time = FUTURE.replace(hour=11)
+    low["recommendations"].append(
+        {
+            **low["recommendations"][0],
+            "tee_time": {
+                **low["recommendations"][0]["tee_time"],
+                "time": high_time.isoformat(),
+            },
+            "leave_home_by": (high_time - timedelta(minutes=60)).isoformat(),
+            "score": 40.0,
+        }
+    )
+    body = _client(monkeypatch, tmp_path, payload=low).get("/").data.decode()
+    assert "rec good recommended" in body
+    assert "rec low recommended" not in body
+    assert 'data-score="95.0"' in body
+    assert 'data-score="40.0"' in body
 
 
 def test_stale_leave_home_times_are_hidden(monkeypatch, tmp_path):
