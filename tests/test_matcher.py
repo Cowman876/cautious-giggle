@@ -105,3 +105,31 @@ def test_lookahead_is_capped():
     assert clamp_lookahead_days(0) == 1
     assert clamp_lookahead_days(3) == 3
     assert clamp_lookahead_days(14) == 7
+
+
+def test_named_rain_does_not_get_a_perfect_score():
+    recs = _recs(
+        weather_points=[
+            WeatherPoint(
+                time=_at(8),
+                temperature_c=21,
+                wind_speed_kmh=8,
+                precipitation_probability_pct=16,
+                condition="Heavy drizzle",
+                precipitation_mm=1.1,
+                humidity_pct=95,
+            )
+        ]
+    )
+    assert recs[0].score < 80
+
+
+def test_mcmuffin_hour_beats_a_lunch_round_in_the_same_weather():
+    recs = _recs(
+        tee_times=[
+            TeeTimeSlot(time=_at(8)),
+            TeeTimeSlot(time=_at(12)),
+        ]
+    )
+    assert recs[0].tee_time.time == _at(8)
+    assert recs[0].score > recs[1].score

@@ -21,6 +21,7 @@ from .config import (
     clamp_lookahead_days,
 )
 from .geocode import geocode
+from .briefing import build_week_briefing
 from .matcher import build_recommendations, suggested_start_times
 from .models import Recommendation
 
@@ -102,11 +103,13 @@ def refresh(days: int) -> list[dict]:
         all_recommendations.extend(recs)
 
     all_recommendations.sort(key=lambda r: r.score, reverse=True)
+    briefing = build_week_briefing(day_list, all_recommendations, weather_by_day)
 
     payload = {
         "generated_at": datetime.now().isoformat(),
         "course_name": settings.course_name,
         "booking_url": settings.booking_url,
+        "briefing": briefing,
         "recommendations": [_recommendation_to_dict(r) for r in all_recommendations],
     }
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)

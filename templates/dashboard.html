@@ -172,6 +172,64 @@
       color: #fff;
     }
     main { max-width: 880px; margin: 0 auto; padding: 1.15rem 1rem 3.5rem; }
+    .brief { margin-bottom: 1.6rem; }
+    .week {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.4rem;
+      margin: 0 0 1.2rem;
+    }
+    .stamp {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.55rem 0.35rem 0.6rem;
+      text-align: center;
+      background: var(--card);
+      min-width: 0;
+    }
+    .stamp .wd { display: block; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .stamp .call { display: block; margin-top: 0.3rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+    .stamp.play { border-color: var(--pick); box-shadow: 0 0 18px rgba(200, 255, 77, 0.12); }
+    .stamp.play .call { color: var(--pick); }
+    .stamp.maybe .call { color: var(--mid); }
+    .stamp.sit { opacity: 0.55; }
+    .stamp.sit .call { color: var(--muted); }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--pick);
+      border-radius: 20px;
+      padding: 1.25rem 1.3rem 1.2rem;
+      box-shadow: 0 0 0 1px var(--pick), 0 0 48px rgba(200, 255, 77, 0.18);
+    }
+    .hero h2 {
+      margin: 0.15rem 0 0.55rem;
+      font-size: 2.1rem;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+    }
+    .hero p { margin: 0; color: var(--muted); font-size: 1.02rem; line-height: 1.45; }
+    .ritual {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      gap: 0.35rem;
+      align-items: center;
+      margin-top: 1.15rem;
+    }
+    .step {
+      background: var(--wx-bg);
+      border-radius: 12px;
+      padding: 0.7rem 0.75rem;
+    }
+    .step small { display: block; color: var(--muted); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; }
+    .step b { display: block; margin-top: 0.2rem; font-size: 0.95rem; }
+    .arrow { color: var(--pick); font-weight: 800; }
+    .more { margin-top: 1.8rem; color: var(--muted); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; }
+    @media (max-width: 700px) {
+      .week { grid-template-columns: repeat(4, 1fr); }
+      .ritual { grid-template-columns: 1fr; }
+      .arrow { display: none; }
+      .hero h2 { font-size: 1.55rem; }
+    }
     .day { margin-top: 1.35rem; }
     .day h2 {
       margin: 0 0 0.7rem;
@@ -361,8 +419,8 @@
     <div class="header-inner">
       <div class="header-row">
         <div>
-          <p class="kicker">Fox Hollow · Stewiacke</p>
-          <h1>{{ data.course_name if data else "Golf Dashboard" }}</h1>
+          <p class="kicker">{{ data.briefing.kicker if data and data.briefing else "Fox Hollow · Stewiacke" }}</p>
+          <h1>{{ data.briefing.question if data and data.briefing else (data.course_name if data else "Golf Dashboard") }}</h1>
           <p class="meta" id="meta">
             {% if data %}
               Updated {{ data.generated_at | friendly_dt }}
@@ -417,6 +475,48 @@
   </header>
 
   <main>
+    {% if data and data.briefing %}
+      <section class="brief">
+        <div class="week" aria-label="This week's call">
+          {% for stamp in data.briefing.days %}
+            <div class="stamp {{ stamp.verdict }}">
+              <span class="wd">{{ stamp.weekday }}</span>
+              <span class="call">{{ stamp.verdict }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        {% if data.briefing.pick %}
+          {% set pick = data.briefing.pick %}
+          <article class="hero">
+            <p class="kicker">Play this one</p>
+            <h2>{{ pick.headline }}</h2>
+            <p>{{ pick.detail }}</p>
+            <div class="ritual">
+              <div class="step">
+                <small>{{ data.briefing.ritual.home }}</small>
+                <b>{{ pick.leave_home_by | friendly_clock }}</b>
+              </div>
+              <div class="arrow">→</div>
+              <div class="step">
+                <small>{{ data.briefing.ritual.meal }}</small>
+                <b>{{ pick.mcd_at | friendly_clock }} · {{ data.briefing.ritual.mcd }}</b>
+              </div>
+              <div class="arrow">→</div>
+              <div class="step">
+                <small>{{ data.briefing.ritual.course }}</small>
+                <b>{{ pick.tee_time | friendly_clock }}</b>
+              </div>
+            </div>
+            {% if data.booking_url %}
+              <div class="rec-footer">
+                <a class="book" href="{{ data.booking_url }}" target="_blank" rel="noopener" style="background:var(--pick);color:var(--on-pick);border-radius:999px;padding:0.5rem 1rem;margin-top:1rem;display:inline-flex;">Check Tee-On yourself →</a>
+              </div>
+            {% endif %}
+          </article>
+        {% endif %}
+      </section>
+      <p class="more">Every window</p>
+    {% endif %}
     {% if data and data.days %}
       {% for day in data.days %}
         <section class="day" data-dow="{{ day.weekday }}">

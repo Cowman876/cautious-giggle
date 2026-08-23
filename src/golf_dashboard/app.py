@@ -150,6 +150,34 @@ def _load_payload(now: datetime | None = None) -> dict | None:
         best["recommended"] = True
 
     data["recommendations"] = still_actionable
+    briefing = data.get("briefing")
+    if briefing and briefing.get("pick"):
+        leave = briefing["pick"].get("leave_home_by")
+        if leave and datetime.fromisoformat(leave) < now:
+            fallback = None
+            for stamp in briefing.get("days") or []:
+                stamp_leave = stamp.get("leave_home_by")
+                if (
+                    stamp_leave
+                    and datetime.fromisoformat(stamp_leave) >= now
+                    and stamp.get("verdict") in ("play", "maybe")
+                ):
+                    fallback = stamp
+                    break
+            if fallback:
+                briefing["pick"] = {
+                    **briefing["pick"],
+                    **{k: fallback[k] for k in fallback if k in briefing["pick"] or k in ("headline", "detail", "score", "tee_time", "leave_home_by", "date", "weekday")},
+                    "headline": fallback["headline"],
+                    "detail": fallback["detail"],
+                    "score": fallback["score"],
+                    "tee_time": fallback["tee_time"],
+                    "leave_home_by": fallback["leave_home_by"],
+                    "date": fallback["date"],
+                    "weekday": fallback["weekday"],
+                }
+            else:
+                briefing["pick"] = None
     data["tod_counts"] = tod_counts
     data["weekdays"] = [
         {"key": key, "label": label, "count": dow_counts[key]}

@@ -42,9 +42,25 @@ def suggested_start_times(
     return slots
 
 
+_WET = ("rain", "drizzle", "shower", "thunder", "snow")
+
+
+def _mcmuffin_adjust(tee_time: datetime) -> tuple[float, str]:
+    """Breakfast-window bias: Chicken McMuffin at Nantucket before the round."""
+    hour = tee_time.hour
+    if 7 <= hour <= 9:
+        return 8.0, "McMuffin hour — Nantucket is still serving breakfast."
+    if hour == 6:
+        return 2.0, "Dawn patrol. The McMuffin will be hot; the fairways wet."
+    if hour >= 11:
+        return -6.0, "Breakfast is over. This is a lunch round."
+    return 0.0, ""
+
+
 def _score(
     weather: WeatherPoint | None,
     players_available: int | None,
+    tee_time: datetime | None = None,
 ) -> tuple[float, list[str]]:
     notes: list[str] = []
     score = 100.0
@@ -52,12 +68,25 @@ def _score(
     if weather is None:
         notes.append("No weather forecast available for this time yet.")
     else:
-        if weather.precipitation_probability_pct >= 50:
+        wet_label = weather.condition.lower()
+        already_wet = any(word in wet_label for word in _WET)
+        if already_wet:
+            score -= 28
+            notes.append(f"Forecast is already {wet_label}.")
+        elif weather.precipitation_probability_pct >= 50:
             score -= 40
             notes.append(f"{weather.precipitation_probability_pct:.0f}% chance of rain.")
         elif weather.precipitation_probability_pct >= 20:
             score -= 15
             notes.append(f"{weather.precipitation_probability_pct:.0f}% chance of rain.")
+
+        if weather.precipitation_mm is not None and weather.precipitation_mm >= 0.4:
+            score -= 12
+            notes.append(f"{weather.precipitation_mm:.1f} mm on the grass.")
+
+        if weather.humidity_pct is not None and weather.humidity_pct >= 90:
+            score -= 6
+            notes.append("Soup air — the ball will sit. Take a club extra.")
 
         if weather.wind_speed_kmh >= 35:
             score -= 25
@@ -75,11 +104,17 @@ def _score(
         else:
             notes.append(f"{weather.temperature_c:.0f}°C, {weather.condition.lower()}.")
 
+    if tee_time is not None:
+        delta, muffin_note = _mcmuffin_adjust(tee_time)
+        score += delta
+        if muffin_note:
+            notes.append(muffin_note)
+
     if players_available == 1:
         score -= 5
         notes.append("Only 1 spot available.")
 
-    return max(score, 0.0), notes
+    return max(min(score, 100.0), 0.0), notes
 
 
 def build_recommendations(
@@ -121,7 +156,7 @@ def build_recommendations(
             continue
 
         weather = closest_point(weather_points, tee_time.time)
-        score, notes = _score(weather, tee_time.players_available)
+        score, notes = _score(weather, tee_time.players_available, tee_time.time)
         notes.insert(0, f"Leave home by {_format_time(leave_home_by)}.")
 
         recommendations.append(
