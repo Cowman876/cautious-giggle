@@ -93,7 +93,7 @@ def test_dashboard_shows_grouped_tee_time(monkeypatch, tmp_path):
     assert "Fox Hollow Golf Club" in body
     assert "2" in body
     assert "spot" in body
-    assert "Book on Tee-On" in body
+    assert "Check Tee-On yourself" in body
     assert FUTURE.strftime("%A") in body
     assert 'data-tod="morning"' in body
     assert "Before 10am" in body
@@ -170,28 +170,4 @@ def test_refresh_endpoint_runs_in_the_background(monkeypatch, tmp_path):
     assert seen["days"] == 7
 
 
-def test_refresh_endpoint_respects_teeon_cooldown(monkeypatch, tmp_path):
-    from golf_dashboard.teeon import record_teeon_contact
 
-    called = []
-    monkeypatch.setattr(
-        "golf_dashboard.app.refresh_cache", lambda days: called.append(days)
-    )
-    record_teeon_contact(now=datetime.now())
-    client = _client(monkeypatch, tmp_path)
-    res = client.post("/refresh")
-    assert res.status_code == 429
-    payload = res.get_json()
-    assert payload["ok"] is False
-    assert payload["reason"] == "cooldown"
-    assert called == []
-
-
-def test_dashboard_disables_refresh_during_cooldown(monkeypatch, tmp_path):
-    from golf_dashboard.teeon import record_teeon_contact
-
-    record_teeon_contact(now=datetime.now())
-    client = _client(monkeypatch, tmp_path)
-    body = client.get("/").data.decode()
-    assert "disabled" in body
-    assert "cooldown" in body.lower()

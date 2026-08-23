@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from golf_dashboard.matcher import build_recommendations
+from golf_dashboard.config import clamp_lookahead_days
+from golf_dashboard.matcher import build_recommendations, suggested_start_times
 from golf_dashboard.models import TeeTimeSlot, TimeWindow, WeatherPoint
 
 DAY = datetime(2026, 8, 22)
@@ -86,3 +87,21 @@ def test_single_spot_available_gets_penalized():
     )
 
     assert "Only 1 spot available." in recs[0].notes
+
+
+def test_unknown_availability_is_not_penalized():
+    recs = _recs(tee_times=[TeeTimeSlot(time=_at(9))])
+    assert recs
+    assert all("spot" not in note for note in recs[0].notes)
+
+
+def test_suggested_start_times_are_evenly_spaced():
+    slots = suggested_start_times(date(2026, 8, 23), 6, 8, interval_minutes=30)
+    assert [s.time.hour * 60 + s.time.minute for s in slots] == [6 * 60, 6 * 60 + 30, 7 * 60, 7 * 60 + 30]
+    assert all(s.players_available is None for s in slots)
+
+
+def test_lookahead_is_capped():
+    assert clamp_lookahead_days(0) == 1
+    assert clamp_lookahead_days(3) == 3
+    assert clamp_lookahead_days(14) == 7

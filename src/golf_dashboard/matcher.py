@@ -1,12 +1,11 @@
-"""Combines calendar free time, Tee-On availability, weather, and drive time
-into a ranked list of tee times actually worth booking.
+"""Combines calendar free time, weather, and drive time into ranked start times.
 
-Pure functions, no network calls -- easy to unit test with synthetic data.
+Does not scrape or log into Tee-On. Pure functions, no network calls.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from .models import Recommendation, TeeTimeSlot, TimeWindow, WeatherPoint
 from .weather import closest_point
@@ -27,9 +26,25 @@ def _fits_in_a_free_window(
     return None
 
 
+def suggested_start_times(
+    day: date,
+    earliest_hour: int,
+    latest_hour: int,
+    interval_minutes: int = 30,
+) -> list[TeeTimeSlot]:
+    """Evenly spaced candidate tee-offs for a day. Not live sheet availability."""
+    cursor = datetime.combine(day, datetime.min.time()).replace(hour=earliest_hour)
+    end = datetime.combine(day, datetime.min.time()).replace(hour=latest_hour)
+    slots: list[TeeTimeSlot] = []
+    while cursor < end:
+        slots.append(TeeTimeSlot(time=cursor))
+        cursor += timedelta(minutes=interval_minutes)
+    return slots
+
+
 def _score(
     weather: WeatherPoint | None,
-    players_available: int,
+    players_available: int | None,
 ) -> tuple[float, list[str]]:
     notes: list[str] = []
     score = 100.0

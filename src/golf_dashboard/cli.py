@@ -11,10 +11,17 @@ import json
 from dataclasses import asdict
 from datetime import date, datetime, timedelta
 
-from . import calendar_google, routing, teeon, weather as weather_mod
-from .config import PROJECT_ROOT, Settings
+from . import calendar_google, routing, weather as weather_mod
+from .config import (
+    DEFAULT_LOOKAHEAD_DAYS,
+    MAX_LOOKAHEAD_DAYS,
+    TEE_INTERVAL_MINUTES,
+    PROJECT_ROOT,
+    Settings,
+    clamp_lookahead_days,
+)
 from .geocode import geocode
-from .matcher import build_recommendations
+from .matcher import build_recommendations, suggested_start_times
 from .models import Recommendation
 
 CACHE_FILE = PROJECT_ROOT / "data" / "cache" / "recommendations.json"
@@ -37,13 +44,8 @@ def _recommendation_to_dict(rec: Recommendation) -> dict:
     return d
 
 
-def refresh(days: int, *, force: bool = False) -> list[dict]:
-    days = teeon.clamp_lookahead_days(days)
-    if force:
-        print("WARNING: --force skips the Tee-On cooldown. Don't make a habit of it.")
-    else:
-        teeon.raise_if_cooling_down()
-
+def refresh(days: int) -> list[dict]:
+    days = clamp_lookahead_days(days)
     settings = Settings.load()
     lat, lon = _course_coordinates(settings)
 
@@ -76,35 +78,35 @@ def refresh(days: int, *, force: bool = False) -> list[dict]:
         settings.course_address,
     )
 
-    print(f"Logging into Tee-On for {settings.course_name}...")
+    print("Ranking start times that fit your calendar (no Tee-On login)...")
     all_recommendations: list[Recommendation] = []
-    with teeon.TeeOnSession(
-        settings.teeon_login_url, settings.teeon_username, settings.teeon_password
-    ) as session:
-        for day in day_list:
-            tee_times = session.get_available_tee_times(day)
-            if not tee_times:
-                continue
-            day_free_windows = [
-                w for w in free_windows if w.start.date() == day
-            ]
-            recs = build_recommendations(
-                day_free_windows,
-                tee_times,
-                weather_by_day[day],
-                drive_home_to_mcd,
-                drive_mcd_to_course,
-                settings.mcd_stop_buffer_minutes,
-                settings.round_duration_minutes,
-                settings.post_round_buffer_minutes,
-            )
-            all_recommendations.extend(recs)
+    for day in day_list:
+        day_free_windows = [w for w in free_windows if w.start.date() == day]
+        if not day_free_windows:
+            continue
+        recs = build_recommendations(
+            day_free_windows,
+            suggested_start_times(
+                day,
+                settings.earliest_tee_hour,
+                settings.latest_tee_hour,
+                TEE_INTERVAL_MINUTES,
+            ),
+            weather_by_day[day],
+            drive_home_to_mcd,
+            drive_mcd_to_course,
+            settings.mcd_stop_buffer_minutes,
+            settings.round_duration_minutes,
+            settings.post_round_buffer_minutes,
+        )
+        all_recommendations.extend(recs)
 
     all_recommendations.sort(key=lambda r: r.score, reverse=True)
 
     payload = {
         "generated_at": datetime.now().isoformat(),
         "course_name": settings.course_name,
+        "booking_url": settings.booking_url,
         "recommendations": [_recommendation_to_dict(r) for r in all_recommendations],
     }
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -117,17 +119,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Fox Hollow golf conditions dashboard")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    refresh_parser = subparsers.add_parser("refresh", help="Pull fresh data")
+    refresh_parser = subparsers.add_parser("refresh", help="Pull weather and calendar")
     refresh_parser.add_argument(
         "--days",
         type=int,
-        default=teeon.DEFAULT_LOOKAHEAD_DAYS,
-        help=f"Days to look ahead (max {teeon.MAX_LOOKAHEAD_DAYS}).",
-    )
-    refresh_parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Bypass the Tee-On cooldown. Use only if you really need a fresh sheet.",
+        default=DEFAULT_LOOKAHEAD_DAYS,
+        help=f"Days to look ahead (max {MAX_LOOKAHEAD_DAYS}).",
     )
 
     serve_parser = subparsers.add_parser("serve", help="Run the local web dashboard")
@@ -137,28 +134,19 @@ def main() -> None:
         type=int,
         default=0,
         metavar="MINUTES",
-        help=(
-            "Auto-refresh while the dashboard is running (0 = off, recommended). "
-            f"Values under {teeon.MIN_AUTO_REFRESH_MINUTES} minutes are raised "
-            "to that floor so we don't log into Tee-On all day."
-        ),
+        help="Auto-refresh weather and calendar every N minutes (0 = off).",
     )
     serve_parser.add_argument(
         "--days",
         type=int,
-        default=teeon.DEFAULT_LOOKAHEAD_DAYS,
-        help=f"Days to look ahead when refreshing (max {teeon.MAX_LOOKAHEAD_DAYS}).",
+        default=DEFAULT_LOOKAHEAD_DAYS,
+        help=f"Days to look ahead when refreshing (max {MAX_LOOKAHEAD_DAYS}).",
     )
 
     args = parser.parse_args()
 
     if args.command == "refresh":
-        try:
-            refresh(args.days, force=args.force)
-        except teeon.TeeOnCooldown as exc:
-            raise SystemExit(str(exc)) from exc
-        except teeon.TeeOnThrottled as exc:
-            raise SystemExit(str(exc)) from exc
+        refresh(args.days)
     elif args.command == "serve":
         from .app import create_app
 

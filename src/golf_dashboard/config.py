@@ -12,6 +12,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 load_dotenv(PROJECT_ROOT / ".env")
 
+DEFAULT_LOOKAHEAD_DAYS = 7
+MAX_LOOKAHEAD_DAYS = 7
+TEE_INTERVAL_MINUTES = 30
+DEFAULT_BOOKING_URL = "https://www.foxhollowgolfclub.ca/"
+
 
 def _env_float(name: str) -> float | None:
     value = os.environ.get(name)
@@ -40,9 +45,7 @@ class Settings:
     google_calendar_token_file: str
     google_calendar_id: str
 
-    teeon_login_url: str
-    teeon_username: str
-    teeon_password: str
+    booking_url: str
 
     mcd_stop_buffer_minutes: int
     round_duration_minutes: int
@@ -66,9 +69,7 @@ class Settings:
                 "GOOGLE_CALENDAR_TOKEN_FILE", "token.json"
             ),
             google_calendar_id=os.environ.get("GOOGLE_CALENDAR_ID", "primary"),
-            teeon_login_url=_require("TEEON_LOGIN_URL"),
-            teeon_username=_require("TEEON_USERNAME"),
-            teeon_password=_require("TEEON_PASSWORD"),
+            booking_url=os.environ.get("BOOKING_URL", DEFAULT_BOOKING_URL),
             mcd_stop_buffer_minutes=int(os.environ.get("MCD_STOP_BUFFER_MINUTES", 10)),
             round_duration_minutes=int(os.environ.get("ROUND_DURATION_MINUTES", 240)),
             earliest_tee_hour=int(os.environ.get("EARLIEST_TEE_HOUR", 6)),
@@ -77,3 +78,15 @@ class Settings:
                 os.environ.get("POST_ROUND_BUFFER_MINUTES", 30)
             ),
         )
+
+
+def clamp_lookahead_days(days: int) -> int:
+    if days < 1:
+        return 1
+    if days > MAX_LOOKAHEAD_DAYS:
+        print(
+            f"Capping lookahead at {MAX_LOOKAHEAD_DAYS} days "
+            f"(asked for {days})."
+        )
+        return MAX_LOOKAHEAD_DAYS
+    return days

@@ -38,10 +38,10 @@ class WeatherPoint:
 
 @dataclass(frozen=True)
 class TeeTimeSlot:
-    """An available slot on Fox Hollow's Tee-On sheet."""
+    """A candidate start time. Availability is unknown unless scraped elsewhere."""
 
     time: datetime
-    players_available: int
+    players_available: int | None = None
     price: str | None = None
     booking_url: str | None = None
 

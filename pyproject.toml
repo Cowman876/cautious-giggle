@@ -1,7 +1,7 @@
 [project]
 name = "golf-dashboard"
 version = "0.1.0"
-description = "Personal golf conditions dashboard: weather + calendar free time + Tee-On availability for Fox Hollow Golf Club"
+description = "Personal golf conditions dashboard: weather + calendar free time + drive times for Fox Hollow Golf Club"
 requires-python = ">=3.11"
 dependencies = [
     "requests>=2.31",
@@ -10,7 +10,6 @@ dependencies = [
     "google-api-python-client>=2.100",
     "google-auth-httplib2>=0.2",
     "google-auth-oauthlib>=1.2",
-    "playwright>=1.44",
     "APScheduler>=3.10",
 ]
 

@@ -10,4 +10,5 @@ teeon_selectors.json
 build/
 dist/
 data/cache/
+images/
 .pytest_cache/
